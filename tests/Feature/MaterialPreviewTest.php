@@ -23,7 +23,7 @@ class MaterialPreviewTest extends TestCase
 
     private function requiredCatalog(): array
     {
-        return ['grade_levels' => [\DB::table('grade_levels')->where('code', 'G2')->value('id')], 'subjects' => [\DB::table('subjects')->where('name', 'Mathematics')->value('id')]];
+        return ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'grade_levels' => [\DB::table('grade_levels')->where('code', 'G2')->value('id')], 'subjects' => [\DB::table('subjects')->where('name', 'Mathematics')->value('id')]];
     }
 
     private function officeUpload(string $filename, array $members): UploadedFile
@@ -169,6 +169,12 @@ class MaterialPreviewTest extends TestCase
         $material = Material::where('title', 'Sample PDF')->firstOrFail();
         $material->update(['status' => 'Approved', 'published_at' => now()]);
 
+        $this->get(route('preview', [$material, 'embed' => 1]))
+            ->assertOk()
+            ->assertSee('data-preview-embedded="1"', false)
+            ->assertDontSee('<nav class="navbar', false)
+            ->assertDontSee('<footer class="footer', false);
+
         $thumbnail = $this->get(route('materials.thumbnail', $material));
         $thumbnail->assertOk()->assertHeader('Content-Type', 'image/png');
         $firstPath = $material->fresh()->thumbnail_path;
@@ -192,6 +198,25 @@ class MaterialPreviewTest extends TestCase
         Storage::disk('bayani_uploads')->assertExists($thirdPath);
         Storage::disk('bayani_uploads')->assertMissing($secondPath);
 
+    }
+
+    public function test_failed_pdf_thumbnail_returns_a_clean_missing_preview_response(): void
+    {
+        $owner = User::factory()->create(['role' => 'contributor']);
+        $pdf = UploadedFile::fake()->createWithContent('sample.pdf', file_get_contents(public_path('sample-files/sample-history.pdf')));
+        $this->actingAs($owner)->post(route('contributor.submissions.store'), [
+            'title' => 'Unavailable thumbnail', 'description' => 'PDF thumbnail failure fixture.', 'intent' => 'submit', ...$this->requiredCatalog(), 'file' => $pdf,
+        ])->assertRedirect();
+        $material = Material::where('title', 'Unavailable thumbnail')->firstOrFail();
+        $material->update(['status' => 'Approved', 'published_at' => now()]);
+
+        $this->mock(MaterialThumbnailService::class, function ($mock): void {
+            $mock->shouldReceive('generate')->once()->andThrow(new \RuntimeException('PDF renderer failed.'));
+        });
+
+        $this->get(route('materials.thumbnail', $material))
+            ->assertNotFound()
+            ->assertDontSee('The first PDF page could not be rendered');
     }
 
     public function test_authorized_browser_office_thumbnail_is_persisted_and_reused(): void

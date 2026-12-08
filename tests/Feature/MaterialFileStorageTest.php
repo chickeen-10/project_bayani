@@ -27,7 +27,7 @@ class MaterialFileStorageTest extends TestCase
 
     private function payload(UploadedFile $file, string $title = 'Uploaded lesson'): array
     {
-        return ['title' => $title, 'description' => 'A saved learning resource.', 'intent' => 'submit', 'grade_levels' => [\DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [\DB::table('subjects')->where('name','Mathematics')->value('id')], 'file' => $file];
+        return ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => $title, 'description' => 'A saved learning resource.', 'intent' => 'submit', 'grade_levels' => [\DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [\DB::table('subjects')->where('name','Mathematics')->value('id')], 'file' => $file];
     }
 
     public function test_minimal_submission_needs_no_description_and_persists_catalog_metadata(): void
@@ -36,7 +36,7 @@ class MaterialFileStorageTest extends TestCase
         $curriculum = \DB::table('curricula')->where('code', 'MATATAG')->first();
         $grade = \DB::table('grade_levels')->where('code', 'G2')->first();
         $subject = \DB::table('subjects')->where('name', 'Mathematics')->first();
-        $payload = ['title' => 'Minimal worksheet', 'curriculum_id' => $curriculum->id, 'grade_levels' => [$grade->id], 'subjects' => [$subject->id], 'attachments' => [$this->png('minimal.png')], 'intent' => 'submit'];
+        $payload = ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'Minimal worksheet', 'curriculum_id' => $curriculum->id, 'grade_levels' => [$grade->id], 'subjects' => [$subject->id], 'attachments' => [$this->png('minimal.png')], 'intent' => 'submit'];
 
         $this->actingAs($owner)->post(route('contributor.submissions.store'), $payload)->assertRedirect(route('contributor.submissions'));
         $material = Material::where('title', 'Minimal worksheet')->firstOrFail();
@@ -52,10 +52,88 @@ class MaterialFileStorageTest extends TestCase
         $curriculum = \DB::table('curricula')->where('code', 'MATATAG')->first();
         $grade = \DB::table('grade_levels')->where('code', 'G2')->first();
         $subject = \DB::table('subjects')->where('name', 'Mathematics')->first();
-        $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'), ['title' => 'No file', 'curriculum_id' => $curriculum->id, 'grade_levels' => [$grade->id], 'subjects' => [$subject->id]])->assertSessionHasErrors('attachments');
-        $this->from('/contributor/upload')->post(route('contributor.submissions.store'), ['title' => 'No classifications', 'file' => $this->png()])->assertSessionHasErrors(['grade_levels', 'subjects']);
-        $this->post(route('contributor.submissions.store'), ['title' => 'Incomplete draft', 'intent' => 'draft'])->assertRedirect(route('contributor.submissions'));
+        $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'), ['title' => 'No type', 'file' => $this->png()])->assertSessionHasErrors('attachment_type');
+        $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'), ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'No file', 'curriculum_id' => $curriculum->id, 'grade_levels' => [$grade->id], 'subjects' => [$subject->id]])->assertSessionHasErrors('attachments');
+        $this->from('/contributor/upload')->post(route('contributor.submissions.store'), ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'No classifications', 'file' => $this->png()])->assertSessionHasErrors(['grade_levels', 'subjects']);
+        $this->post(route('contributor.submissions.store'), ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'Incomplete draft', 'intent' => 'draft'])->assertRedirect(route('contributor.submissions'));
         $this->assertDatabaseHas('materials', ['title' => 'Incomplete draft', 'status' => 'Draft']);
+    }
+
+    public function test_confidential_record_skips_education_metadata_and_never_becomes_public(): void
+    {
+        $owner = User::factory()->create(['role' => 'contributor']);
+        $other = User::factory()->create(['role' => 'contributor']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $payload = [
+            'attachment_type' => Material::TYPE_CONFIDENTIAL_RECORD,
+            'title' => 'Confidential archive record',
+            'intent' => 'submit',
+            'curriculum_id' => 999999,
+            'subjects' => [999999],
+            'grade_levels' => [999999],
+            'material_type_id' => 999999,
+            'file' => UploadedFile::fake()->createWithContent('confidential.pdf', 'private file bytes'),
+        ];
+
+        $this->actingAs($owner)->post(route('contributor.submissions.store'), $payload)->assertRedirect(route('contributor.submissions'));
+        $material = Material::where('title', 'Confidential archive record')->firstOrFail();
+        $this->assertSame(Material::TYPE_CONFIDENTIAL_RECORD, $material->attachment_type);
+        $this->assertNull($material->curriculum_id);
+        $this->assertNull($material->material_type_id);
+        $this->assertCount(0, $material->subjects);
+        $this->assertCount(0, $material->gradeLevels);
+
+        $material->update(['status' => 'Approved', 'published_at' => now()]);
+        $this->get(route('repository'))->assertDontSee('Confidential archive record');
+        $this->get(route('home'))->assertDontSee('Confidential archive record');
+        auth()->logout();
+        $this->get(route('material', $material))->assertNotFound();
+        $this->get(route('materials.file', $material))->assertNotFound();
+        $attachment = $material->attachments()->firstOrFail();
+        $this->get(route('materials.attachments.file', [$material, $attachment]))->assertNotFound();
+        $this->get(route('materials.attachments.preview', [$material, $attachment]))->assertNotFound();
+        $this->actingAs($other)->get(route('materials.file', $material))->assertNotFound();
+        $this->actingAs($other)->get(route('materials.attachments.file', [$material, $attachment]))->assertNotFound();
+        $this->actingAs($other)->get(route('material', $material))->assertNotFound();
+        $preview = $this->actingAs($owner)->get(route('materials.attachments.preview', [$material, $attachment]));
+        $preview->assertOk()->assertViewHas('backend.resource_url', route('material', ['material' => $material->id]));
+        $this->actingAs($owner)->get(route('material', $material))->assertOk();
+        $this->actingAs($owner)->get(route('materials.file', $material))->assertOk();
+        $this->actingAs($owner)->get(route('materials.attachments.file', [$material, $attachment]))->assertOk();
+        $this->actingAs($owner)->get(route('contributor.detail', $material))->assertOk()->assertSee('Confidential archive record');
+        $this->actingAs($other)->get(route('contributor.detail', $material))->assertForbidden();
+        $this->actingAs($admin)->get(route('admin.review', $material))->assertOk()->assertSee('Confidential archive record');
+        $this->actingAs($admin)->get(route('material', $material))->assertOk();
+        $this->actingAs($admin)->get(route('materials.file', $material))->assertOk();
+        $this->assertSame('private file bytes', Storage::disk('bayani_uploads')->get($material->file_path));
+    }
+
+    public function test_general_historical_archive_skips_education_metadata_and_is_public_after_approval(): void
+    {
+        $owner = User::factory()->create(['role' => 'contributor']);
+        $payload = [
+            'attachment_type' => Material::TYPE_GENERAL_HISTORICAL_ARCHIVE,
+            'title' => 'Community history archive',
+            'intent' => 'submit',
+            'curriculum_id' => 999999,
+            'subjects' => [999999],
+            'grade_levels' => [999999],
+            'material_type_id' => 999999,
+            'file' => UploadedFile::fake()->createWithContent('archive.pdf', 'historical source'),
+        ];
+
+        $this->actingAs($owner)->post(route('contributor.submissions.store'), $payload)->assertRedirect(route('contributor.submissions'));
+        $material = Material::where('title', 'Community history archive')->firstOrFail();
+        $this->assertSame(Material::TYPE_GENERAL_HISTORICAL_ARCHIVE, $material->attachment_type);
+        $this->assertNull($material->curriculum_id);
+        $this->assertNull($material->material_type_id);
+        $this->assertCount(0, $material->subjects);
+        $this->assertCount(0, $material->gradeLevels);
+
+        $material->update(['status' => 'Approved', 'published_at' => now()]);
+        $this->get(route('repository'))->assertSee('Community history archive');
+        $this->get(route('home'))->assertSee('Community history archive');
+        $this->get(route('material', $material))->assertOk()->assertSee('Community history archive');
     }
 
     public function test_contributor_upload_persists_metadata_and_private_bytes_and_blocks_other_users(): void
@@ -76,6 +154,8 @@ class MaterialFileStorageTest extends TestCase
         $this->actingAs($other)->get(route('preview', $material))->assertNotFound();
         $this->actingAs($owner)->get(route('materials.file', $material))->assertOk()->assertHeader('Content-Disposition');
         $this->actingAs($owner)->get(route('preview', $material))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->actingAs($owner)->get(route('material', $material))->assertOk();
+        $this->actingAs($other)->get(route('material', $material))->assertNotFound();
     }
 
     public function test_approved_files_are_public_and_missing_files_return_404(): void
@@ -212,7 +292,7 @@ class MaterialFileStorageTest extends TestCase
         $grade = \DB::table('grade_levels')->where('code', 'G2')->first();
         $math = \DB::table('subjects')->where('name', 'Mathematics')->first();
         $gmrc = \DB::table('subjects')->where('name', 'GMRC')->first();
-        $payload = ['title' => 'Grade 2 lesson', 'description' => 'Grade matched content.', 'curriculum_id' => $curriculum->id, 'grade_levels' => [$grade->id], 'subjects' => [$math->id, $gmrc->id], 'intent' => 'draft'];
+        $payload = ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'Grade 2 lesson', 'description' => 'Grade matched content.', 'curriculum_id' => $curriculum->id, 'grade_levels' => [$grade->id], 'subjects' => [$math->id, $gmrc->id], 'intent' => 'draft'];
         $this->actingAs($owner)->post(route('contributor.submissions.store'), $payload)->assertRedirect(route('contributor.submissions'));
         $this->assertDatabaseHas('curriculum_subjects', ['curriculum_id' => $curriculum->id, 'subject_id' => $math->id, 'grade_level_id' => $grade->id, 'school_year' => '2025-2026', 'status' => 'active']);
         $this->assertDatabaseHas('curriculum_subjects', ['curriculum_id' => $curriculum->id, 'subject_id' => $gmrc->id, 'grade_level_id' => $grade->id, 'school_year' => '2025-2026', 'status' => 'active']);
@@ -234,7 +314,7 @@ class MaterialFileStorageTest extends TestCase
         $abm = \DB::table('strands')->where('track_id', $academic->id)->where('name', 'ABM')->first();
         $earthScience = \DB::table('subjects')->where('name', 'Earth Science')->value('id');
         $grade11 = \DB::table('grade_levels')->where('code', 'G11')->value('id');
-        $payload = ['title' => 'STEM Earth Science', 'description' => 'Track-mapped material.', 'curriculum_id' => $legacyId, 'track_id' => $academic->id, 'strand_id' => $stem->id, 'grade_levels' => [$grade11], 'subjects' => [$earthScience], 'intent' => 'draft'];
+        $payload = ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'STEM Earth Science', 'description' => 'Track-mapped material.', 'curriculum_id' => $legacyId, 'track_id' => $academic->id, 'strand_id' => $stem->id, 'grade_levels' => [$grade11], 'subjects' => [$earthScience], 'intent' => 'draft'];
         $this->actingAs($owner)->post(route('contributor.submissions.store'), $payload)->assertRedirect(route('contributor.submissions'));
         $this->from('/contributor/upload')->post(route('contributor.submissions.store'), [...$payload, 'title' => 'Wrong strand', 'strand_id' => $abm->id])->assertSessionHasErrors('subjects');
     }
@@ -243,7 +323,7 @@ class MaterialFileStorageTest extends TestCase
     {
         $owner = User::factory()->create(['role' => 'contributor']);
         $other = User::factory()->create(['role' => 'contributor']);
-        $payload = ['title'=>'Filipino Grade 4 Learning Materials','description'=>'Three attached files.','intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],
+        $payload = ['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Filipino Grade 4 Learning Materials','description'=>'Three attached files.','intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],
             'attachments'=>[$this->png('lesson.png'),$this->png('activity.png'),$this->png('assessment.png')]];
         $this->actingAs($owner)->post(route('contributor.submissions.store'),$payload)->assertRedirect(route('contributor.submissions'));
         $material = Material::where('title',$payload['title'])->firstOrFail()->load('attachments');
@@ -277,7 +357,7 @@ class MaterialFileStorageTest extends TestCase
         $material->update(['status'=>'Revision Requested']);
         $first = $material->attachments()->firstOrFail();
         $this->actingAs($owner)->put(route('contributor.update',$material),[
-            'title'=>$material->title,'description'=>$material->description,'intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[$this->png('second.png')],
+            'attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>$material->title,'description'=>$material->description,'intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[$this->png('second.png')],
         ])->assertRedirect(route('contributor.submissions'));
         $this->assertSame(2,$material->attachments()->count());
         Storage::disk('bayani_uploads')->assertExists($first->stored_path);
@@ -299,12 +379,12 @@ class MaterialFileStorageTest extends TestCase
     {
         $owner = User::factory()->create(['role'=>'contributor']);
         config(['app.bayani_max_upload_mb'=>1]);
-        $payload=['title'=>'Batch','description'=>'Batch validation','intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[
+        $payload=['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Batch','description'=>'Batch validation','intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[
             UploadedFile::fake()->image('valid.png',20,20), UploadedFile::fake()->createWithContent('unsafe.php','<?php echo 1;'),
         ]];
         $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'),$payload)->assertSessionHasErrors('attachments.1');
         config(['app.bayani_max_upload_mb'=>60]);
-        $oversized=['title'=>'Batch','description'=>'Batch validation','intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[
+        $oversized=['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Batch','description'=>'Batch validation','intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[
             UploadedFile::fake()->image('one.png',20,20)->size(45000), UploadedFile::fake()->image('two.png',20,20)->size(45000),
         ]];
         $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'),$oversized)->assertSessionHasErrors('attachments');

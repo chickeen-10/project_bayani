@@ -17,6 +17,7 @@ test('spreadsheet preview loads the original workbook and keeps download separat
     const html = renderFilePreview({
         format: 'xlsx',
         material: { id: 7, title: 'Quarter report', original_filename: 'report.xlsx', file_size: 1234 },
+        resource_url: '/materials/7',
         download_url: '/materials/7/file',
         preview_data: { sheets: [
             { name: 'Results', rows: [['Quarter', 'Score'], ['Q1', '98']] },
@@ -25,6 +26,7 @@ test('spreadsheet preview loads the original workbook and keeps download separat
     });
 
     assert.match(html, /Loading browser preview of original file contents/);
+    assert.match(html, /href="\/materials\/7">Back to resource/);
     assert.match(html, /href="\/materials\/7\/file">Download original/);
     assert.doesNotMatch(html, /href="[^\"]+" download=/);
 });

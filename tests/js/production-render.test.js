@@ -67,6 +67,73 @@ test('live repository renderer uses only Laravel database payload', () => {
     dom.window.close();
 });
 
+test('repository type badge stays in its own label row below the preview', () => {
+    const record = {
+        id: 913, title: 'Archived resource', description: 'Public archive item', status: 'Approved', has_file: false,
+        published_at: '2026-10-27T00:00:00Z', created_at: '2026-10-27T00:00:00Z',
+        contributor: { name: 'DB Contributor' }, category: { name: 'Archives' }, material_type: { name: 'Assessment' },
+        subjects: [], grade_levels: [],
+    };
+    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="repository"><main id="app-content"></main></body></html>`, { url: 'http://localhost/repository', runScripts: 'outside-only' });
+    dom.window.BayaniBackend = { kind: 'repository', materials: { data: [record], total: 1, current_page: 1, last_page: 1 }, subjects: [], grade_levels: [], curricula: [], material_types: [], tracks: [], strands: [], categories: [] };
+    dom.window.BayaniAuth = null;
+    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.eval(productionScript);
+    const content = dom.window.document.querySelector('#app-content');
+    assert.equal(content.querySelector('.material-cover-label .cover-category')?.textContent, 'Assessment');
+    assert.equal(content.querySelector('.material-cover-wrap .cover-category'), null);
+    dom.window.close();
+});
+
+test('database resource details keep the preview in place and show attachments beside type-aware metadata', () => {
+    const material = {
+        id: 42, title: 'Community archive', description: 'Historical description', attachment_type: 'general_historical_archive',
+        status: 'Approved', created_at: '2026-12-06T10:00:00Z', published_at: '2026-12-06T10:00:00Z',
+        contributor: { name: 'Contributor' }, category: { name: 'Archives' }, keywords: 'oral history, community records',
+        has_file: true, file_type: 'application/pdf', file_size: 1200, original_filename: 'archive.pdf',
+        attachments: [{ id: 7, original_filename: 'archive.pdf', mime_type: 'application/pdf', file_size: 1200, is_primary: true }],
+    };
+    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="material" data-item-id="42"><main id="app-content"></main></body></html>`, { url: 'http://localhost/materials/42', runScripts: 'outside-only' });
+    dom.window.BayaniBackend = { kind: 'material', material };
+    dom.window.BayaniAuth = null;
+    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.eval(productionScript);
+    const content = dom.window.document.querySelector('#app-content');
+    const rows = [...content.querySelectorAll('dt')].map(item => item.textContent);
+    assert.ok(content.textContent.includes('General Historical Archive'));
+    assert.ok(content.textContent.includes('oral history, community records'));
+    assert.doesNotMatch(rows.join(' '), /Curriculum|Subjects|Grade levels|Material type|Topic|Track \/ strand/);
+    const preview = content.querySelector('.resource-preview-primary iframe');
+    assert.equal(preview?.getAttribute('src'), '/materials/42/attachments/7/preview?embed=1');
+    assert.ok(preview.closest('.resource-detail-layout'));
+    assert.equal(content.querySelectorAll('.resource-preview-wide').length, 0);
+    const attachmentSlot = content.querySelector('[data-resource-attachments-slot]');
+    assert.ok(attachmentSlot.querySelector('.resource-attachments'));
+    assert.ok(attachmentSlot.querySelector('a[href="/materials/42/attachments/7/preview"]'));
+    assert.ok(attachmentSlot.querySelector('a[href="/materials/42/attachments/7/file"]'));
+    dom.window.close();
+});
+
+test('authorized confidential resource detail shows restricted visibility without education fields', () => {
+    const material = {
+        id: 43, title: 'Confidential record', description: 'Restricted record details',
+        attachment_type: 'confidential_record', status: 'Approved', created_at: '2026-12-06T10:00:00Z',
+        contributor: { name: 'Contributor' }, category: { name: 'Records' }, has_file: false, attachments: [],
+    };
+    const dom = new JSDOM(`<html><head></head><body data-page="material" data-item-id="43"><main id="app-content"></main></body></html>`, { url: 'http://localhost/materials/43', runScripts: 'outside-only' });
+    dom.window.BayaniBackend = { kind: 'material', material };
+    dom.window.BayaniAuth = null;
+    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.eval(productionScript);
+    const content = dom.window.document.querySelector('#app-content');
+    const rows = [...content.querySelectorAll('dt')].map(item => item.textContent);
+    assert.ok(content.textContent.includes('Confidential Record'));
+    assert.ok(content.textContent.includes('Private / Restricted record'));
+    assert.ok(content.textContent.includes('Confidential record'));
+    assert.doesNotMatch(rows.join(' '), /Curriculum|Subjects|Grade levels|Material type|Topic|Track \/ strand/);
+    dom.window.close();
+});
+
 test('repository keeps simple search visible, advanced filters expandable, and query state removable', () => {
     const dom = new JSDOM(`<html><head></head><body data-page="repository"><main id="app-content"></main><div id="toast-host"></div></body></html>`, { url: 'http://localhost/repository?q=fractions&subject=2&grade=12&curriculum=3&category=4&sort=title', runScripts: 'outside-only' });
     dom.window.BayaniBackend = {
@@ -245,7 +312,7 @@ test('built material form posts real multipart files and exposes authorized atta
     window.BayaniAuth = { id: 1, name: 'Contributor', role: 'contributor' };
     window.BayaniAuthErrors = [];
     window.BayaniOldInput = {};
-    window.BayaniBackend = { kind:'material-form', max_upload_mb:20, material:{ id:42, title:'Lesson', description:'A resource', status:'Revision Requested', has_file:true, original_filename:'cover.png', file_type:'image/png', file_size:300, subjects:[{id:1,name:'Mathematics'}], grade_levels:[{id:2,name:'Grade 2'}], attachments:[{id:99,original_filename:'cover.png',mime_type:'image/png',file_size:300,display_order:0,is_primary:true}] }, curricula:[], subjects:[{id:1,name:'Mathematics'},{id:3,name:'Science'}], grade_levels:[{id:2,name:'Grade 2'},{id:4,name:'Grade 4'}], material_types:[], tracks:[], strands:[], categories:[], subject_mappings:[], grade_metadata:[], track_metadata:[], strand_metadata:[] };
+    window.BayaniBackend = { kind:'material-form', max_upload_mb:20, material:{ id:42, title:'Lesson', description:'A resource', attachment_type:'instructional_material', status:'Revision Requested', has_file:true, original_filename:'cover.png', file_type:'image/png', file_size:300, subjects:[{id:1,name:'Mathematics'}], grade_levels:[{id:2,name:'Grade 2'}], attachments:[{id:99,original_filename:'cover.png',mime_type:'image/png',file_size:300,display_order:0,is_primary:true}] }, curricula:[], subjects:[{id:1,name:'Mathematics'},{id:3,name:'Science'}], grade_levels:[{id:2,name:'Grade 2'},{id:4,name:'Grade 4'}], material_types:[], tracks:[], strands:[], categories:[], subject_mappings:[], grade_metadata:[], track_metadata:[], strand_metadata:[] };
     window.eval(themeScript);
     window.eval(productionScript);
     const form = window.document.querySelector('#db-material-form');
@@ -254,7 +321,11 @@ test('built material form posts real multipart files and exposes authorized atta
     assert.ok(form?.querySelector('details.material-additional'), 'optional metadata starts in a collapsible section');
     assert.equal(form?.querySelector('[name="description"]')?.required, false);
     assert.equal(form?.querySelector('[name="title"]')?.required, true);
+    assert.equal(form?.querySelector('[name="attachment_type"]')?.value, 'instructional_material');
+    assert.match(form?.querySelector('[name="attachment_type"]')?.textContent || '', /Instructional \/ Curricular Material/);
+    assert.ok(form?.querySelector('[name="attachment_type"]').compareDocumentPosition(form.querySelector('[name="title"]')) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'attachment type is asked before title and classification');
     assert.equal(form?.querySelectorAll('[data-required-group="grade_levels"], [data-required-group="subjects"]').length, 2);
+    assert.equal(form?.querySelector('.material-primary-fields')?.hidden, false, 'Instructional Material shows education classification');
     assert.equal(form?.querySelector('[name="description"]')?.value, 'A resource', 'collapsed edit fields retain existing values');
     assert.match(form?.textContent || '', /SHS Track/);
     assert.ok(form?.querySelector('#selected-attachments'));
@@ -287,7 +358,38 @@ test('built material form posts real multipart files and exposes authorized atta
     assert.equal(form?.querySelector('[data-primary-attachment="99"]')?.checked, true);
     assert.equal(form?.querySelector('a[href="/materials/42/attachments/99/preview"]')?.textContent, 'Preview');
     assert.equal(form?.querySelector('a[href="/materials/42/attachments/99/file"]')?.textContent, 'Download');
+    const attachmentType = form.querySelector('[name="attachment_type"]');
+    for (const type of ['general_historical_archive', 'confidential_record']) {
+        attachmentType.value = type;
+        attachmentType.dispatchEvent(new window.Event('change', { bubbles: true }));
+        assert.equal(form.querySelector('.material-primary-fields')?.hidden, true, `${type} hides education classification`);
+        assert.equal(form.querySelector('[name="subjects[]"]')?.disabled, true, `${type} excludes hidden education fields from submission`);
+        assert.equal(form.querySelector('[name="track_id"]')?.disabled, true, `${type} omits SHS classification too`);
+        assert.equal(form.querySelector('[name="track_id"]')?.required, false, `${type} removes SHS required validation`);
+    }
     assert.deepEqual(errors, []);
+    dom.window.close();
+});
+
+test('new non-instructional submissions still require an attachment', () => {
+    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"></head><body data-page="upload"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">Project BAYANI</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container bayani-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only' });
+    const { window } = dom;
+    window.BayaniAuth = { id: 1, name: 'Contributor', role: 'contributor' };
+    window.BayaniAuthErrors = [];
+    window.BayaniOldInput = {};
+    window.BayaniBackend = { kind:'material-form', max_upload_mb:20, material:{}, curricula:[], subjects:[], grade_levels:[], material_types:[], tracks:[], strands:[], categories:[], subject_mappings:[], grade_metadata:[], track_metadata:[], strand_metadata:[] };
+    window.eval(themeScript);
+    window.eval(productionScript);
+    const form = window.document.querySelector('#db-material-form');
+    const attachmentType = form.querySelector('[name="attachment_type"]');
+    for (const type of ['general_historical_archive', 'confidential_record']) {
+        attachmentType.value = type;
+        attachmentType.dispatchEvent(new window.Event('change', { bubbles: true }));
+        const submitEvent = new window.Event('submit', { bubbles: true, cancelable: true });
+        form.dispatchEvent(submitEvent);
+        assert.equal(submitEvent.defaultPrevented, true, `${type} still requires an attachment`);
+        assert.match(form.querySelector('#attachment-error')?.textContent || '', /Choose at least one attachment/);
+    }
     dom.window.close();
 });
 
@@ -338,4 +440,115 @@ test('built administrator queue exposes database filter controls', () => {
     for(const name of ['status','subject','grade','curriculum','contributor']) assert.ok(form.querySelector(`[name="${name}"]`),`missing ${name} filter`);
     assert.match(dom.window.document.querySelector('#app-content').textContent,/No matching materials/);
     dom.window.close();
+});
+
+test('administrator review queue badges all attachment categories', () => {
+    const records = ['instructional_material', 'general_historical_archive', 'confidential_record'].map((attachment_type, index) => ({
+        id: index + 1,
+        title: `Review record ${index + 1}`,
+        attachment_type,
+        status: 'Pending',
+        created_at: '2026-12-06T10:00:00Z',
+        contributor: { name: 'Contributor' },
+        category: { name: 'Archives' },
+    }));
+    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="review-queue"><div id="app-content"></div></body></html>`, { url: 'http://localhost/admin/review', runScripts: 'outside-only' });
+    dom.window.BayaniAuth = { id: 1, name: 'Admin', role: 'admin' };
+    dom.window.BayaniBackend = { kind: 'records', materials: { data: records, current_page: 1, last_page: 1, total: records.length }, categories: [], curricula: [], subjects: [], grade_levels: [], contributors: [], material_types: [], tracks: [], strands: [] };
+    dom.window.eval(themeScript);
+    dom.window.eval(productionScript);
+    const content = dom.window.document.querySelector('#app-content');
+    assert.ok([...content.querySelectorAll('th')].some(header => header.textContent.includes('Attachment type')));
+    for (const label of ['Instructional / Curricular Material', 'General Historical Archive', 'Confidential Record']) {
+        assert.ok(content.textContent.includes(label), `missing category badge ${label}`);
+    }
+    dom.window.close();
+});
+
+test('admin review detail shows attachment-specific metadata and one adaptive remarks field', () => {
+    const renderReview = attachment_type => {
+        const material = {
+            id: 42,
+            title: 'Review resource',
+            description: 'Submission details',
+            attachment_type,
+            status: 'Pending',
+            created_at: '2026-12-06T10:00:00Z',
+            contributor: { name: 'Contributor' },
+            category: { name: 'Archives' },
+            curriculum: { name: 'MATATAG' },
+            subjects: [{ name: 'History' }],
+            grade_levels: [{ name: 'Grade 7' }],
+            material_type: { name: 'Lesson plan' },
+            track: { name: 'Academic' },
+            strand: { name: 'Humanities' },
+            topic: 'Local history',
+            keywords: 'oral history, community records',
+            has_file: true,
+            file_type: 'application/pdf',
+            original_filename: 'archive.pdf',
+            attachments: [
+                { id: 7, original_filename: 'archive.pdf', mime_type: 'application/pdf', file_size: 1200, is_primary: true },
+                { id: 8, original_filename: 'minutes.pdf', mime_type: 'application/pdf', file_size: 800, is_primary: false },
+            ],
+            reviews: [{ decision: 'Revision Requested', remarks: 'Earlier reviewer note', reviewed_at: '2026-12-05T10:00:00Z', reviewer: { name: 'Reviewer' } }],
+        };
+        const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="review"><div id="app-content"></div></body></html>`, { url: 'http://localhost/admin/review/42', runScripts: 'outside-only' });
+        dom.window.BayaniAuth = { id: 1, name: 'Admin', role: 'admin' };
+        dom.window.BayaniBackend = { kind: 'material', material, transitions: ['Approved', 'Rejected', 'Revision Requested'] };
+        dom.window.eval(themeScript);
+        dom.window.eval(productionScript);
+        return dom;
+    };
+
+    const curricular = renderReview('instructional_material');
+    let content = curricular.window.document.querySelector('#app-content');
+    assert.ok(content.textContent.includes('Pending'));
+    assert.ok(content.textContent.includes('Instructional / Curricular Material'));
+    assert.ok(content.textContent.includes('Public upon approval'));
+    for (const label of ['Contributor', 'Curriculum', 'Subjects', 'Grades', 'Material type', 'Topic', 'Track / strand', 'Category']) {
+        assert.ok([...content.querySelectorAll('dt')].some(item => item.textContent === label), `missing curricular field ${label}`);
+    }
+
+    const archive = renderReview('general_historical_archive');
+    content = archive.window.document.querySelector('#app-content');
+    assert.ok(content.textContent.includes('General Historical Archive'));
+    assert.ok(content.textContent.includes('Tags'));
+    assert.ok(content.textContent.includes('oral history, community records'));
+    assert.doesNotMatch([...content.querySelectorAll('dt')].map(item => item.textContent).join(' '), /Curriculum|Subjects|Grades|Material type|Topic|Track \/ strand/);
+    const attachmentColumn = content.querySelector('[data-review-attachments-slot]');
+    const attachmentCard = attachmentColumn.querySelector('.resource-attachments');
+    assert.ok(attachmentColumn.classList.contains('col-12') && attachmentColumn.classList.contains('col-lg-5'));
+    assert.ok(content.querySelector('.review-resource-layout .col-lg-7').contains(content.querySelector('[data-review-details-panel]')));
+    assert.ok(attachmentCard);
+    assert.equal(attachmentCard.querySelectorAll('[data-attachment-row]').length, 2);
+    assert.ok(attachmentCard.textContent.includes('archive.pdf') && attachmentCard.textContent.includes('minutes.pdf'));
+    assert.ok(attachmentCard.querySelector('a[href="/materials/42/attachments/7/preview"]'));
+    assert.ok(attachmentCard.querySelector('a[href="/materials/42/attachments/8/file"]'));
+
+    const confidential = renderReview('confidential_record');
+    content = confidential.window.document.querySelector('#app-content');
+    assert.ok(content.textContent.includes('Confidential Record'));
+    assert.ok(content.textContent.includes('Private / Restricted record'));
+    assert.doesNotMatch([...content.querySelectorAll('dt')].map(item => item.textContent).join(' '), /Curriculum|Subjects|Grades|Material type|Topic|Track \/ strand|Tags/);
+    assert.ok(content.textContent.includes('Earlier reviewer note'));
+    assert.equal(content.querySelectorAll('textarea[name="remarks"]').length, 1);
+    for (const status of ['Approved', 'Rejected', 'Revision Requested']) {
+        assert.ok(content.querySelector(`button[name="status"][value="${status}"]`), `missing ${status} action`);
+    }
+
+    const form = content.querySelector('form[action="/admin/materials/42/status"]');
+    const remarks = form.querySelector('#review-remarks');
+    form.addEventListener('submit', event => event.preventDefault());
+    form.querySelector('[data-review-action="Approved"]').click();
+    assert.equal(remarks.required, false);
+    assert.match(form.querySelector('#review-remarks-help').textContent, /optional/i);
+    form.querySelector('[data-review-action="Rejected"]').click();
+    assert.equal(remarks.required, true);
+    assert.match(form.querySelector('#review-remarks-help').textContent, /required/i);
+    form.querySelector('[data-review-action="Revision Requested"]').click();
+    assert.equal(remarks.required, true);
+    curricular.window.close();
+    archive.window.close();
+    confidential.window.close();
 });

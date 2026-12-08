@@ -56,7 +56,7 @@ class DatabaseDrivenRepositoryTest extends TestCase
         $category = $this->references()[0];
         $contributor = User::factory()->create(['role' => 'contributor']);
         $other = User::factory()->create(['role' => 'contributor']);
-        $payload = ['title' => 'Community guide', 'description' => 'Verified description', 'category_id' => $category->id, 'grade_levels' => [DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [DB::table('subjects')->where('name','Mathematics')->value('id')], 'intent' => 'draft'];
+        $payload = ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'Community guide', 'description' => 'Verified description', 'category_id' => $category->id, 'grade_levels' => [DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [DB::table('subjects')->where('name','Mathematics')->value('id')], 'intent' => 'draft'];
 
         $this->actingAs($contributor)->post(route('contributor.submissions.store'), $payload)->assertRedirect(route('contributor.submissions'));
         $material = Material::where('title', 'Community guide')->firstOrFail();
@@ -204,7 +204,7 @@ class DatabaseDrivenRepositoryTest extends TestCase
     {
         $contributor = User::factory()->create(['role' => 'contributor']);
         $this->actingAs($contributor)->from('/contributor/upload')->post(route('contributor.submissions.store'), [
-            'title' => '', 'description' => '', 'category_id' => 999, 'file' => UploadedFile::fake()->createWithContent('lesson.png', 'fixture'),
+            'attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => '', 'description' => '', 'category_id' => 999, 'file' => UploadedFile::fake()->createWithContent('lesson.png', 'fixture'),
         ])->assertSessionHasErrors(['title', 'category_id']);
         $this->assertDatabaseCount('materials', 0);
     }
@@ -213,11 +213,11 @@ class DatabaseDrivenRepositoryTest extends TestCase
     {
         $contributor = User::factory()->create(['role' => 'contributor']);
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->actingAs($contributor)->post(route('contributor.submissions.store'), ['title' => 'Workflow material', 'description' => 'Before review', 'intent' => 'draft'])->assertRedirect(route('contributor.submissions'));
+        $this->actingAs($contributor)->post(route('contributor.submissions.store'), ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'Workflow material', 'description' => 'Before review', 'intent' => 'draft'])->assertRedirect(route('contributor.submissions'));
         $material = Material::where('title', 'Workflow material')->firstOrFail();
         $this->assertSame('Draft', $material->status);
 
-        $this->actingAs($contributor)->put(route('contributor.update', $material), ['title' => $material->title, 'description' => $material->description, 'grade_levels' => [DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [DB::table('subjects')->where('name','Mathematics')->value('id')], 'intent' => 'submit'])->assertRedirect(route('contributor.submissions'));
+        $this->actingAs($contributor)->put(route('contributor.update', $material), ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => $material->title, 'description' => $material->description, 'grade_levels' => [DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [DB::table('subjects')->where('name','Mathematics')->value('id')], 'intent' => 'submit'])->assertRedirect(route('contributor.submissions'));
         $this->assertSame('Pending', $material->fresh()->status);
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $admin->id]);
         $this->actingAs($admin)->patch(route('admin.materials.status', $material), ['status' => 'Revision Requested'])->assertSessionHasErrors('remarks');
@@ -225,7 +225,7 @@ class DatabaseDrivenRepositoryTest extends TestCase
         $this->assertDatabaseHas('material_reviews', ['material_id' => $material->id, 'decision' => 'Revision Requested', 'remarks' => 'Add a source citation.']);
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $contributor->id]);
         $this->actingAs($contributor)->get(route('contributor.detail', $material))->assertOk()->assertSee('Add a source citation.');
-        $this->put(route('contributor.update', $material), ['title' => 'Workflow material corrected', 'description' => 'After review', 'grade_levels' => [DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [DB::table('subjects')->where('name','Mathematics')->value('id')], 'intent' => 'submit'])->assertRedirect(route('contributor.submissions'));
+        $this->put(route('contributor.update', $material), ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'Workflow material corrected', 'description' => 'After review', 'grade_levels' => [DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [DB::table('subjects')->where('name','Mathematics')->value('id')], 'intent' => 'submit'])->assertRedirect(route('contributor.submissions'));
         $this->assertSame('Pending', $material->fresh()->status);
         $this->actingAs($admin)->patch(route('admin.materials.status', $material), ['status' => 'Approved', 'remarks' => 'Approved for publication.'])->assertRedirect(route('admin.queue'));
         $this->assertSame('Approved', $material->fresh()->status);
@@ -242,7 +242,7 @@ class DatabaseDrivenRepositoryTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $material = Material::create(['title' => 'Private draft', 'description' => 'Secret', 'contributor_id' => $contributor->id, 'status' => 'Pending']);
         $this->actingAs($admin)->patch(route('admin.materials.status', $material), ['status' => 'Rejected', 'remarks' => 'Source cannot be verified.'])->assertRedirect(route('admin.queue'));
-        $this->actingAs($contributor)->put(route('contributor.update', $material), ['title' => 'Private draft corrected', 'description' => 'Added a citation', 'grade_levels' => [DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [DB::table('subjects')->where('name','Mathematics')->value('id')], 'intent' => 'submit'])->assertRedirect(route('contributor.submissions'));
+        $this->actingAs($contributor)->put(route('contributor.update', $material), ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'title' => 'Private draft corrected', 'description' => 'Added a citation', 'grade_levels' => [DB::table('grade_levels')->where('code','G2')->value('id')], 'subjects' => [DB::table('subjects')->where('name','Mathematics')->value('id')], 'intent' => 'submit'])->assertRedirect(route('contributor.submissions'));
         $this->assertSame('Pending', $material->fresh()->status);
         $this->actingAs($contributor)->delete(route('contributor.destroy', $material))->assertRedirect();
         $this->assertSoftDeleted('materials', ['id' => $material->id, 'status' => 'Archived']);

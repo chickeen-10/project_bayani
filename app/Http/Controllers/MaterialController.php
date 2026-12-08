@@ -32,7 +32,7 @@ class MaterialController extends Controller
 {
     public function home()
     {
-        $approved = Material::where('status', 'Approved');
+        $approved = Material::where('status', 'Approved')->whereIn('attachment_type', Material::PUBLIC_ATTACHMENT_TYPES);
         return view('bayani', ['page' => 'home', 'backend' => ['kind' => 'home', 'featured' => (clone $approved)->withCount('attachments')->with(['category:id,name', 'contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name'])->latest('published_at')->limit(3)->get(), 'stats' => [
             'approved' => (clone $approved)->count(), 'subjects' => Subject::where('status', 'active')->count(),
             'curricula' => Curriculum::where('status', 'active')->count(), 'material_types' => MaterialType::where('status', 'active')->count(),
@@ -41,7 +41,7 @@ class MaterialController extends Controller
 
     public function repository(Request $request)
     {
-        $materials = Material::query()->where('status', 'Approved')->withCount('attachments')->with(['category:id,name', 'contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name']);
+        $materials = Material::query()->where('status', 'Approved')->whereIn('attachment_type', Material::PUBLIC_ATTACHMENT_TYPES)->withCount('attachments')->with(['category:id,name', 'contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name']);
         if ($request->user()) $materials->withExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', $request->user()->id)]);
         $this->filters($materials, $request);
         $sort = $request->query('sort', 'newest');
@@ -50,7 +50,7 @@ class MaterialController extends Controller
             'oldest' => $materials->orderBy('published_at')->orderBy('id'),
             default => $materials->orderByDesc('published_at')->orderByDesc('id'),
         };
-        $contributors = User::whereHas('materials', fn ($q) => $q->where('status', 'Approved'))->orderBy('name')->get(['id','name']);
+        $contributors = User::whereHas('materials', fn ($q) => $q->where('status', 'Approved')->whereIn('attachment_type', Material::PUBLIC_ATTACHMENT_TYPES))->orderBy('name')->get(['id','name']);
         $data = [
             'materials' => $materials->paginate(9)->withQueryString(),
             'categories' => Category::where('status', 'active')->orderBy('name')->get(),
@@ -62,11 +62,12 @@ class MaterialController extends Controller
         return view('bayani', ['page' => 'repository', 'backend' => ['kind' => 'repository', ...$data]]);
     }
 
-    public function show(Material $material)
+    public function show(Request $request, Material $material)
     {
-        abort_unless($material->status === 'Approved', 404);
+        $isPublic = $material->status === 'Approved' && in_array($material->attachment_type, Material::PUBLIC_ATTACHMENT_TYPES, true);
+        abort_unless($isPublic || $this->canViewRestrictedMaterial($request->user(), $material), 404);
         $material->load(['category:id,name', 'contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name','attachments']);
-        if (request()->user()) $material->loadExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', request()->user()->id)]);
+        if ($request->user()) $material->loadExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', $request->user()->id)]);
         return view('bayani', ['page' => 'material', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material]]);
     }
 
@@ -74,10 +75,11 @@ class MaterialController extends Controller
     {
         if ($request->boolean('stream')) return $this->serveFile($request, $material, true);
         [, , $sourcePath, $extension] = $this->readableAttachment($request, $material);
+        $resourceUrl = route('material', ['material' => $material->id]);
         if (in_array($extension, ['xlsx', 'docx', 'pdf'], true)) {
             if ($extension === 'pdf') {
                 $material->loadMissing(['category:id,name','contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name']);
-                return view('bayani',['page'=>'file-preview','itemId'=>$material->id,'backend'=>['kind'=>'file-preview','material'=>$material,'format'=>'pdf','preview_data'=>[],'preview_error'=>null,'preview_url'=>route('preview',[$material,'stream'=>1]),'download_url'=>route('materials.file',$material)]]);
+                return view('bayani',['page'=>'file-preview','itemId'=>$material->id,'backend'=>['kind'=>'file-preview','material'=>$material,'format'=>'pdf','preview_data'=>[],'preview_error'=>null,'preview_url'=>route('preview',[$material,'stream'=>1]),'download_url'=>route('materials.file',$material),'resource_url'=>$resourceUrl]]);
             }
             try {
                 $data = $extension === 'xlsx' ? $documents->spreadsheet($sourcePath) : $documents->document($sourcePath);
@@ -99,6 +101,7 @@ class MaterialController extends Controller
                     'preview_error' => $message,
                     'preview_url' => route('preview', $material),
                     'download_url' => route('materials.file', $material),
+                    'resource_url' => $resourceUrl,
                 ],
             ]);
         }
@@ -116,10 +119,11 @@ class MaterialController extends Controller
     private function previewSource(Request $request, Material $material, Material|MaterialAttachment $source, OpenXmlPreviewService $documents, bool $individual = false)
     {
         [, , $sourcePath, $extension] = $this->readableAttachment($request, $material, $source instanceof MaterialAttachment ? $source : null);
+        $resourceUrl = route('material', ['material' => $material->id]);
         if (in_array($extension, ['jpg','jpeg','png','webp'], true)) return $this->serveFile($request, $this->asMaterial($material, $source), true);
         if ($extension === 'pdf') {
             $viewMaterial=$this->asMaterial($material,$source);
-            return view('bayani',['page'=>'file-preview','itemId'=>$material->id,'backend'=>['kind'=>'file-preview','material'=>$viewMaterial,'format'=>'pdf','preview_data'=>[],'preview_error'=>null,'preview_url'=>route('materials.attachments.preview',[$material,$source,'stream'=>1]),'download_url'=>route('materials.attachments.file',[$material,$source])]]);
+            return view('bayani',['page'=>'file-preview','itemId'=>$material->id,'backend'=>['kind'=>'file-preview','material'=>$viewMaterial,'format'=>'pdf','preview_data'=>[],'preview_error'=>null,'preview_url'=>route('materials.attachments.preview',[$material,$source,'stream'=>1]),'download_url'=>route('materials.attachments.file',[$material,$source]),'resource_url'=>$resourceUrl]]);
         }
         if (in_array($extension, ['mp4','webm','mp3','wav','ogg'], true)) {
             $viewMaterial = $this->asMaterial($material, $source);
@@ -127,6 +131,7 @@ class MaterialController extends Controller
                 'kind'=>'file-preview','material'=>$viewMaterial,'format'=>$extension,'preview_data'=>[],
                 'preview_error'=>null,'preview_url'=>$individual ? route('materials.attachments.preview',[$material,$source,'stream'=>1]) : route('preview',[$material,'stream'=>1]),
                 'download_url'=>$individual ? route('materials.attachments.file',[$material,$source]) : route('materials.file',$material),
+                'resource_url'=>$resourceUrl,
             ]]);
         }
         if (!in_array($extension, ['xlsx', 'docx'], true)) {
@@ -135,6 +140,7 @@ class MaterialController extends Controller
                 'kind'=>'file-preview','material'=>$viewMaterial,'format'=>$extension,'preview_data'=>[],
                 'preview_error'=>null,'preview_url'=>route('materials.attachments.preview',[$material,$source]),
                 'download_url'=>route('materials.attachments.file',[$material,$source]),
+                'resource_url'=>$resourceUrl,
             ]]);
         }
         try {
@@ -151,7 +157,8 @@ class MaterialController extends Controller
             'backend' => ['kind' => 'file-preview', 'material' => $viewMaterial, 'format' => $extension,
                 'preview_data' => $data, 'preview_error' => $message,
                 'preview_url' => $individual ? route('materials.attachments.preview', [$material, $source]) : route('preview', $material),
-                'download_url' => $individual ? route('materials.attachments.file', [$material, $source]) : route('materials.file', $material)],
+                'download_url' => $individual ? route('materials.attachments.file', [$material, $source]) : route('materials.file', $material),
+                'resource_url' => $resourceUrl],
         ]);
     }
 
@@ -238,9 +245,7 @@ class MaterialController extends Controller
         try {
             $thumbnail = $thumbnails->generate($material);
             if ($thumbnail === null) {
-                return response($this->thumbnailNoticeSvg($this->thumbnailUnavailableMessage($extension)), 200, [
-                    'Content-Type' => 'image/svg+xml; charset=UTF-8',
-                    'Content-Disposition' => 'inline; filename="preview.svg"',
+                return response('', 404, [
                     'X-Content-Type-Options' => 'nosniff',
                     'Cache-Control' => 'private, no-store',
                 ]);
@@ -259,15 +264,7 @@ class MaterialController extends Controller
             ]);
         } catch (\Throwable $exception) {
             report($exception);
-            $message = match ($extension) {
-                'pdf' => 'The first PDF page could not be rendered. The source file may be corrupt or exceed rendering limits.',
-                'xlsx' => 'No readable worksheet snapshot could be rendered. The workbook may be corrupt or exceed preview limits.',
-                'docx' => 'No readable document snapshot could be rendered. The document may be corrupt or exceed preview limits.',
-                default => 'A content thumbnail is unavailable for this file format.',
-            };
-            return response($this->thumbnailNoticeSvg($message), 200, [
-                'Content-Type' => 'image/svg+xml; charset=UTF-8',
-                'Content-Disposition' => 'inline; filename="preview-unavailable.svg"',
+            return response('', 404, [
                 'X-Content-Type-Options' => 'nosniff',
                 'Cache-Control' => 'private, no-store',
             ]);
@@ -420,10 +417,10 @@ class MaterialController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $draft = $request->input('intent') === 'draft';
+        [$values,$subjects,$grades] = $this->validated($request);
         if (!$draft && !$request->hasFile('attachments') && !$request->hasFile('file')) {
             throw ValidationException::withMessages(['attachments' => 'Choose at least one attachment before submitting this material.']);
         }
-        [$values,$subjects,$grades] = $this->validated($request);
         $stored = $this->storeUploads($this->validateAttachmentBatch($request));
         try { $legacy = $this->storeUpload($request->file('file')); }
         catch (\Throwable $exception) { foreach ($stored as $file) Storage::disk($file['storage_disk'])->delete($file['stored_path']); throw $exception; }
@@ -450,6 +447,7 @@ class MaterialController extends Controller
         $isAdmin = $request->user()->role === 'admin';
         if (!$isAdmin) $this->authorizeMaterial($request, $material, true);
         if (!$isAdmin && $material->status === 'Pending') abort(403, 'A submission cannot be changed while it is under review.');
+        if ($isAdmin && !$request->exists('attachment_type')) $request->merge(['attachment_type' => $material->attachment_type]);
         [$values,$subjects,$grades] = $this->validated($request);
         $draft = $request->input('intent') === 'draft';
         if (!$isAdmin && $material->status !== 'Draft' && $draft) abort(422, 'Only a draft can be saved without submission.');
@@ -731,13 +729,15 @@ class MaterialController extends Controller
     private function validated(Request $request): array
     {
         $maxMb = max(1, (int) config('app.bayani_max_upload_mb', 20));
+        $isInstructionalMaterial = $request->input('attachment_type') === Material::TYPE_INSTRUCTIONAL_MATERIAL;
         $data=$request->validate([
+            'attachment_type' => ['required', Rule::in([Material::TYPE_INSTRUCTIONAL_MATERIAL, Material::TYPE_GENERAL_HISTORICAL_ARCHIVE, Material::TYPE_CONFIDENTIAL_RECORD])],
             'title' => ['required', 'string', 'max:255'], 'description' => ['nullable', 'string', 'max:20000'],
-            'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'curriculum_id'=>['nullable','integer','exists:curricula,id'],
-            'material_type_id'=>['nullable','integer','exists:material_types,id'], 'track_id'=>['nullable','integer','exists:tracks,id'], 'strand_id'=>['nullable','integer','exists:strands,id'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'], 'curriculum_id'=>[$isInstructionalMaterial ? 'nullable' : 'exclude','integer','exists:curricula,id'],
+            'material_type_id'=>[$isInstructionalMaterial ? 'nullable' : 'exclude','integer','exists:material_types,id'], 'track_id'=>[$isInstructionalMaterial ? 'nullable' : 'exclude','integer','exists:tracks,id'], 'strand_id'=>[$isInstructionalMaterial ? 'nullable' : 'exclude','integer','exists:strands,id'],
             'topic'=>['nullable','string','max:255'],'keywords'=>['nullable','string','max:2000'],
-            'subjects'=>[$request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'required':'sometimes','array','min:'.($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'1':'0'),'max:20'],'subjects.*'=>['integer','distinct','exists:subjects,id'],
-            'grade_levels'=>[$request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'required':'sometimes','array','min:'.($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'1':'0'),'max:13'],'grade_levels.*'=>['integer','distinct','exists:grade_levels,id'],
+            'subjects'=>[$isInstructionalMaterial ? ($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'required':'sometimes') : 'exclude','array','min:'.($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'1':'0'),'max:20'],'subjects.*'=>['integer','distinct','exists:subjects,id'],
+            'grade_levels'=>[$isInstructionalMaterial ? ($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'required':'sometimes') : 'exclude','array','min:'.($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'1':'0'),'max:13'],'grade_levels.*'=>['integer','distinct','exists:grade_levels,id'],
             'file' => ['nullable', 'file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg'],
             'attachments' => ['sometimes', 'array', 'max:10'], 'attachments.*' => ['file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg'],
         ]);
@@ -746,17 +746,20 @@ class MaterialController extends Controller
             throw ValidationException::withMessages(['attachments' => 'The combined upload size may not exceed 38 MB.']);
         }
         $subjects=$data['subjects']??[]; $grades=$data['grade_levels']??[];
-        if (!empty($data['curriculum_id']) && $subjects && $grades) foreach($subjects as $subject) foreach($grades as $grade) {
+        if (!$isInstructionalMaterial) {
+            $data['curriculum_id'] = $data['material_type_id'] = $data['track_id'] = $data['strand_id'] = null;
+        }
+        if ($isInstructionalMaterial && !empty($data['curriculum_id']) && $subjects && $grades) foreach($subjects as $subject) foreach($grades as $grade) {
             $available=DB::table('curriculum_subjects')->where('curriculum_id',$data['curriculum_id'])->where('subject_id',$subject)->where('grade_level_id',$grade)->where('status','active')
                 ->where(function ($q) use ($data): void { $q->whereNull('track_id'); if (!empty($data['track_id'])) $q->orWhere('track_id', $data['track_id']); })
                 ->where(function ($q) use ($data): void { $q->whereNull('strand_id'); if (!empty($data['strand_id'])) $q->orWhere('strand_id', $data['strand_id']); })->exists();
             if (!$available) throw \Illuminate\Validation\ValidationException::withMessages(['subjects'=>'A selected subject is not mapped to every selected grade in this curriculum.']);
         }
-        $hasShs=GradeLevel::whereIn('id',$grades)->where('stage','senior_high')->exists();
+        $hasShs=$isInstructionalMaterial && GradeLevel::whereIn('id',$grades)->where('stage','senior_high')->exists();
         if ($hasShs && empty($data['track_id'])) throw \Illuminate\Validation\ValidationException::withMessages(['track_id'=>'Select a Senior High School track.']);
         if ($hasShs && !empty($data['curriculum_id']) && !Track::where('id',$data['track_id'])->where(fn($q)=>$q->whereNull('curriculum_id')->orWhere('curriculum_id',$data['curriculum_id']))->exists()) throw \Illuminate\Validation\ValidationException::withMessages(['track_id'=>'Select a track mapped to the selected curriculum.']);
-        if (!empty($data['track_id']) && Track::find($data['track_id'])->strands()->where('status','active')->exists() && empty($data['strand_id'])) throw \Illuminate\Validation\ValidationException::withMessages(['strand_id'=>'Select a strand or specialization for this track.']);
-        if (!empty($data['strand_id']) && (empty($data['track_id']) || !Strand::where('id',$data['strand_id'])->where('track_id',$data['track_id'])->exists())) throw \Illuminate\Validation\ValidationException::withMessages(['strand_id'=>'The strand must belong to the selected track.']);
+        if ($isInstructionalMaterial && !empty($data['track_id']) && Track::find($data['track_id'])->strands()->where('status','active')->exists() && empty($data['strand_id'])) throw \Illuminate\Validation\ValidationException::withMessages(['strand_id'=>'Select a strand or specialization for this track.']);
+        if ($isInstructionalMaterial && !empty($data['strand_id']) && (empty($data['track_id']) || !Strand::where('id',$data['strand_id'])->where('track_id',$data['track_id'])->exists())) throw \Illuminate\Validation\ValidationException::withMessages(['strand_id'=>'The strand must belong to the selected track.']);
         unset($data['subjects'],$data['grade_levels'],$data['file'],$data['attachments']);
         return [$data,$subjects,$grades];
     }
@@ -889,8 +892,8 @@ class MaterialController extends Controller
         } else {
             abort_unless($material->file_path && $this->isSafeStoredPath($material->file_path), 404);
         }
-        if ($material->status !== 'Approved') {
-            abort_unless($request->user() && ($request->user()->role === 'admin' || ($request->user()->role === 'contributor' && $request->user()->id === $material->contributor_id)), 404);
+        if ($material->status !== 'Approved' || $material->attachment_type === Material::TYPE_CONFIDENTIAL_RECORD) {
+            abort_unless($this->canViewRestrictedMaterial($request->user(), $material), 404);
         }
         $path = $attachment?->stored_path ?: $material->file_path;
         $diskName = $attachment?->storage_disk ?: $material->file_disk;
@@ -899,6 +902,14 @@ class MaterialController extends Controller
         abort_unless($storage->exists($path), 404);
         $extension = strtolower(pathinfo($attachment?->original_filename ?: $material->original_filename ?: $path, PATHINFO_EXTENSION));
         return [$disk, $storage, $storage->path($path), $extension];
+    }
+
+    private function canViewRestrictedMaterial(?User $user, Material $material): bool
+    {
+        return $user !== null && (
+            $user->role === 'admin'
+            || ($user->role === 'contributor' && (int) $user->id === (int) $material->contributor_id)
+        );
     }
 
     private function thumbnailNoticeSvg(string $message): string
@@ -961,7 +972,7 @@ class MaterialController extends Controller
 
     private function materialDetailsChanged(Material $material, array $values, array $subjects, array $grades): bool
     {
-        foreach (['title', 'description', 'topic', 'keywords', 'category_id', 'curriculum_id', 'material_type_id', 'track_id', 'strand_id'] as $key) {
+        foreach (['title', 'description', 'topic', 'keywords', 'attachment_type', 'category_id', 'curriculum_id', 'material_type_id', 'track_id', 'strand_id'] as $key) {
             $before = $material->getAttribute($key);
             $after = $values[$key] ?? null;
             if (in_array($key, ['category_id', 'curriculum_id', 'material_type_id', 'track_id', 'strand_id'], true)) {

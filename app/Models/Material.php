@@ -13,6 +13,14 @@ class Material extends Model
 {
     use SoftDeletes;
 
+    public const TYPE_INSTRUCTIONAL_MATERIAL = 'instructional_material';
+    public const TYPE_GENERAL_HISTORICAL_ARCHIVE = 'general_historical_archive';
+    public const TYPE_CONFIDENTIAL_RECORD = 'confidential_record';
+    public const PUBLIC_ATTACHMENT_TYPES = [
+        self::TYPE_INSTRUCTIONAL_MATERIAL,
+        self::TYPE_GENERAL_HISTORICAL_ARCHIVE,
+    ];
+
     protected $appends = ['has_file'];
 
     protected $hidden = ['file_path', 'file_disk', 'file_sha256', 'thumbnail_path'];
@@ -29,7 +37,7 @@ class Material extends Model
     ];
 
     protected $fillable = [
-        'title', 'description', 'topic', 'keywords', 'category_id', 'curriculum_id', 'material_type_id', 'track_id', 'strand_id',
+        'title', 'description', 'topic', 'keywords', 'attachment_type', 'category_id', 'curriculum_id', 'material_type_id', 'track_id', 'strand_id',
         'contributor_id', 'status', 'file_path', 'file_disk', 'original_filename', 'file_type',
         'file_size', 'file_sha256', 'thumbnail_path', 'submitted_at', 'published_at',
     ];
