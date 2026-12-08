@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\MaterialWorkflowNotification;
 use App\Services\MaterialThumbnailService;
 use App\Services\OpenXmlPreviewService;
+use App\Services\AutoReviewService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -377,7 +378,7 @@ class MaterialController extends Controller
     private function validateAttachmentBatch(Request $request): array
     {
         $maxMb = max(1, (int) config('app.bayani_max_upload_mb', 20));
-        $request->validate(['attachments' => ['sometimes', 'array', 'max:10'], 'attachments.*' => ['file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg']]);
+        $request->validate(['attachments' => ['sometimes', 'array', 'max:10'], 'attachments.*' => ['file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,txt,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg']]);
         $files = array_values(array_filter($request->file('attachments', [])));
         if (array_sum(array_map(fn (UploadedFile $file) => (int) $file->getSize(), $files)) > 38 * 1024 * 1024) {
             throw ValidationException::withMessages(['attachments' => 'The combined upload size may not exceed 38 MB.']);
@@ -414,7 +415,7 @@ class MaterialController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, AutoReviewService $autoReview): RedirectResponse
     {
         $draft = $request->input('intent') === 'draft';
         [$values,$subjects,$grades] = $this->validated($request);
@@ -438,11 +439,18 @@ class MaterialController extends Controller
             throw $exception;
         }
         ActivityLog::create(['user_id' => $request->user()->id, 'action' => $draft ? 'material.drafted' : 'material.submitted', 'subject_type' => Material::class, 'subject_id' => $material->id]);
-        if (!$draft) $this->notifyAdministrators('submitted', $material);
-        return redirect()->route('contributor.submissions')->with('status', $draft ? 'Draft saved.' : 'Material submitted for review.');
+        $assessment = $draft ? null : $autoReview->process($material);
+        if (!$draft && !$assessment) $this->notifyAdministrators('submitted', $material);
+        $message = match ($assessment['outcome'] ?? null) {
+            'auto_approved' => 'Material automatically approved and published.',
+            'auto_rejected' => 'Material automatically rejected. Review the feedback and revise it before resubmitting.',
+            'manual_queue' => 'Material submitted for manual administrator review.',
+            default => $draft ? 'Draft saved.' : 'Material submitted for review.',
+        };
+        return redirect()->route('contributor.submissions')->with('status', $message);
     }
 
-    public function update(Request $request, Material $material): RedirectResponse
+    public function update(Request $request, Material $material, AutoReviewService $autoReview): RedirectResponse
     {
         $isAdmin = $request->user()->role === 'admin';
         if (!$isAdmin) $this->authorizeMaterial($request, $material, true);
@@ -465,8 +473,12 @@ class MaterialController extends Controller
                 $approvedReplacement = ($stored || $newFiles || $importantChange) && $material->status === 'Approved';
                 if ($stored) $material->attachments()->where('is_primary', true)->delete();
                 $attributes = [...$values, ...($stored ?? [])];
-                if (!$isAdmin) $attributes = [...$attributes, 'status' => $draft ? 'Draft' : 'Pending', 'submitted_at' => $draft ? null : now()];
-                elseif ($approvedReplacement) $attributes = [...$attributes, 'status' => 'Pending', 'published_at' => null, 'submitted_at' => now()];
+                if (!$isAdmin) $attributes = [...$attributes, 'status' => $draft ? 'Draft' : 'Pending', 'submitted_at' => $draft ? null : now(),
+                    'auto_review_score' => null, 'auto_review_outcome' => null, 'auto_review_matched_keywords' => null,
+                    'auto_review_missing_keywords' => null, 'auto_review_breakdown' => null, 'auto_reviewed_at' => null];
+                elseif ($approvedReplacement) $attributes = [...$attributes, 'status' => 'Pending', 'published_at' => null, 'submitted_at' => now(),
+                    'auto_review_score' => null, 'auto_review_outcome' => null, 'auto_review_matched_keywords' => null,
+                    'auto_review_missing_keywords' => null, 'auto_review_breakdown' => null, 'auto_reviewed_at' => null];
                 $material->update($attributes);
                 if ($stored) {
                     $attachment = $material->attachments()->create([
@@ -498,8 +510,15 @@ class MaterialController extends Controller
             return redirect()->route('admin.materials')->with('status', 'Material metadata updated.');
         }
         ActivityLog::create(['user_id' => $request->user()->id, 'action' => $draft ? 'material.draft_updated' : 'material.resubmitted', 'subject_type' => Material::class, 'subject_id' => $material->id]);
-        if (!$draft) $this->notifyAdministrators('submitted', $material->fresh());
-        return redirect()->route('contributor.submissions')->with('status', $draft ? 'Draft updated.' : 'Material resubmitted for review.');
+        $assessment = $draft ? null : $autoReview->process($material->fresh());
+        if (!$draft && !$assessment) $this->notifyAdministrators('submitted', $material->fresh());
+        $message = match ($assessment['outcome'] ?? null) {
+            'auto_approved' => 'Material automatically approved and published.',
+            'auto_rejected' => 'Material automatically rejected. Review the feedback and revise it before resubmitting.',
+            'manual_queue' => 'Material resubmitted for manual administrator review.',
+            default => $draft ? 'Draft updated.' : 'Material resubmitted for review.',
+        };
+        return redirect()->route('contributor.submissions')->with('status', $message);
     }
 
     public function status(Request $request, Material $material): RedirectResponse
@@ -517,7 +536,11 @@ class MaterialController extends Controller
                 throw ValidationException::withMessages(['status' => 'This material has already changed state. Reload it before reviewing.']);
             }
             $previousStatus = $locked->status;
-            $locked->update(['status' => $data['status'], 'published_at' => $data['status'] === 'Approved' ? $reviewedAt : null]);
+            $locked->update([
+                'status' => $data['status'],
+                'published_at' => $data['status'] === 'Approved' ? $reviewedAt : null,
+                'auto_review_outcome' => null,
+            ]);
             $locked->reviews()->create(['reviewer_id' => $request->user()->id, 'decision' => $data['status'], 'remarks' => $data['remarks'] ?? null, 'reviewed_at' => $reviewedAt]);
             ActivityLog::create(['user_id' => $request->user()->id, 'action' => 'material.reviewed', 'subject_type' => Material::class, 'subject_id' => $material->id,
                 'details' => ['material_id' => $material->id, 'administrator_id' => $request->user()->id, 'action' => $data['status'], 'previous_status' => $previousStatus, 'new_status' => $data['status'], 'remarks' => $data['remarks'] ?? null, 'reviewed_at' => $reviewedAt->toISOString()]]);
@@ -664,11 +687,11 @@ class MaterialController extends Controller
         ]]]);
     }
 
-    public function contributorDetail(Request $request, Material $material)
+    public function contributorDetail(Request $request, Material $material, AutoReviewService $autoReview)
     {
         abort_unless($material->contributor_id === $request->user()->id, 403);
         $material->load(['category:id,name', 'contributor:id,name', 'reviews.reviewer:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name','attachments']);
-        return view('bayani', ['page' => 'submission-detail', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material, 'contributor_view' => true]]);
+        return view('bayani', ['page' => 'submission-detail', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material, 'contributor_view' => true, 'auto_review_history' => $autoReview->history($material)]]);
     }
 
     public function notifications(Request $request)
@@ -686,10 +709,10 @@ class MaterialController extends Controller
         return view('bayani', ['page' => 'edit', 'itemId' => $material->id, 'backend' => ['kind' => 'material-form', 'admin' => true, 'material' => $material->load(['category:id,name','subjects:id,name','gradeLevels:id,name','attachments']), 'max_upload_mb' => max(1, (int) config('app.bayani_max_upload_mb', 20)), ...$this->references(), ...$this->educationReferences()]]);
     }
 
-    public function adminReview(Material $material)
+    public function adminReview(Material $material, AutoReviewService $autoReview)
     {
         $material->load(['category:id,name', 'contributor:id,name', 'reviews.reviewer:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name','attachments']);
-        return view('bayani', ['page' => 'review', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material, 'transitions' => Material::STATUS_TRANSITIONS[$material->status] ?? []]]);
+        return view('bayani', ['page' => 'review', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material, 'transitions' => Material::STATUS_TRANSITIONS[$material->status] ?? [], 'auto_review_history' => $autoReview->history($material)]]);
     }
 
     public function reports()
@@ -738,8 +761,8 @@ class MaterialController extends Controller
             'topic'=>['nullable','string','max:255'],'keywords'=>['nullable','string','max:2000'],
             'subjects'=>[$isInstructionalMaterial ? ($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'required':'sometimes') : 'exclude','array','min:'.($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'1':'0'),'max:20'],'subjects.*'=>['integer','distinct','exists:subjects,id'],
             'grade_levels'=>[$isInstructionalMaterial ? ($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'required':'sometimes') : 'exclude','array','min:'.($request->user()->role==='contributor'&&$request->input('intent')!=='draft'?'1':'0'),'max:13'],'grade_levels.*'=>['integer','distinct','exists:grade_levels,id'],
-            'file' => ['nullable', 'file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg'],
-            'attachments' => ['sometimes', 'array', 'max:10'], 'attachments.*' => ['file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg'],
+            'file' => ['nullable', 'file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,txt,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg'],
+            'attachments' => ['sometimes', 'array', 'max:10'], 'attachments.*' => ['file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,txt,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg'],
         ]);
         $this->validateAttachmentBatch($request);
         if (array_sum(array_map(fn (UploadedFile $file) => (int) $file->getSize(), array_merge($request->file('attachments', []), $request->file('file') ? [$request->file('file')] : []))) > 38 * 1024 * 1024) {
@@ -775,9 +798,9 @@ class MaterialController extends Controller
     {
         if (!$file) return null;
         $extension = strtolower($file->getClientOriginalExtension());
-        $allowed = ['pdf','docx','pptx','xlsx','jpg','jpeg','png','webp','mp4','webm','mp3','wav','ogg'];
+        $allowed = ['pdf','docx','pptx','xlsx','txt','jpg','jpeg','png','webp','mp4','webm','mp3','wav','ogg'];
         if (!in_array($extension, $allowed, true) || !$file->isValid()) {
-            throw ValidationException::withMessages(['file' => 'Choose a valid PDF, DOCX, PPTX, XLSX, JPG, PNG, or WEBP file.']);
+            throw ValidationException::withMessages(['file' => 'Choose a valid PDF, DOCX, PPTX, XLSX, TXT, JPG, PNG, or WEBP file.']);
         }
         $mime = $file->getMimeType();
         $mimeByExtension = [
@@ -785,6 +808,7 @@ class MaterialController extends Controller
             'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
             'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip'],
             'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
+            'txt' => ['text/plain'],
             'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'], 'png' => ['image/png'], 'webp' => ['image/webp'],
             'mp4' => ['video/mp4', 'application/mp4'], 'webm' => ['video/webm'],
             'mp3' => ['audio/mpeg', 'audio/mp3'], 'wav' => ['audio/wav', 'audio/x-wav', 'audio/vnd.wave'], 'ogg' => ['audio/ogg', 'application/ogg'],
@@ -829,7 +853,7 @@ class MaterialController extends Controller
     {
         [$disk, $storage] = $this->readableAttachment($request, $material);
         $extension = strtolower(pathinfo($material->original_filename ?: $material->file_path, PATHINFO_EXTENSION));
-        $mimeTypes = ['pdf'=>'application/pdf','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp',
+        $mimeTypes = ['pdf'=>'application/pdf','txt'=>'text/plain','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp',
             'docx'=>'application/vnd.openxmlformats-officedocument.wordprocessingml.document','xlsx'=>'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','pptx'=>'application/vnd.openxmlformats-officedocument.presentationml.presentation',
             'mp4'=>'video/mp4','webm'=>'video/webm','mp3'=>'audio/mpeg','wav'=>'audio/wav','ogg'=>'audio/ogg'];
         $inlineTypes = ['pdf','jpg','jpeg','png','webp','mp4','webm','mp3','wav','ogg'];

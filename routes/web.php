@@ -10,6 +10,7 @@ use App\Http\Controllers\CmsController;
 use App\Http\Controllers\EducationCatalogController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\AutoReviewController;
 use App\Models\MaterialAttachment;
 
 Route::get('/sample-files/{filename}', function (string $filename): BinaryFileResponse {
@@ -112,7 +113,9 @@ Route::middleware('auth')->group(function (): void {
             }
         });
         Route::get('/reports', [MaterialController::class, 'reports'])->name('reports');
-        Route::view('/system-settings', 'bayani', ['page' => 'system-settings'])->name('system-settings');
+        Route::get('/system-settings', [AutoReviewController::class, 'settings'])->name('system-settings');
+        Route::post('/system-settings', [AutoReviewController::class, 'updateSettings'])->name('system-settings.update');
+        Route::get('/auto-approval-logs', [AutoReviewController::class, 'logs'])->name('auto-review.logs');
         Route::view('/users', 'bayani', ['page' => 'users'])->name('users');
         Route::get('/users/{id}', fn ($id) => view('bayani', ['page' => 'user-detail', 'itemId' => $id]))->name('user-detail');
         Route::view('/activity', 'bayani', ['page' => 'activity'])->name('activity');

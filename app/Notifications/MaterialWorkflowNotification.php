@@ -27,6 +27,7 @@ class MaterialWorkflowNotification extends Notification
             'submitted' => 'A material was submitted for review.',
             'resubmitted' => 'An approved material was changed and returned to review.',
             'approved' => 'Your material was approved and published.',
+            'auto_rejected' => 'Your material did not meet the automated review threshold and was rejected. Review the feedback, revise it, and resubmit.',
             'revision_requested' => 'Revisions were requested for your material.',
             'rejected' => 'Your material was rejected.',
         ];
@@ -37,7 +38,7 @@ class MaterialWorkflowNotification extends Notification
             'title' => $this->materialTitle,
             'message' => $messages[$this->action] ?? 'There is an update to your material.',
             'remarks' => $this->remarks,
-            'url' => in_array($this->action, ['approved', 'revision_requested', 'rejected', 'resubmitted'], true)
+            'url' => in_array($this->action, ['approved', 'auto_rejected', 'revision_requested', 'rejected', 'resubmitted'], true)
                 ? '/contributor/submissions/'.$this->materialId
                 : '/admin/review/'.$this->materialId,
         ];

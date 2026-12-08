@@ -67,6 +67,88 @@ test('live repository renderer uses only Laravel database payload', () => {
     dom.window.close();
 });
 
+test('percentage badge appears only for currently auto-approved database materials', () => {
+    const records = [
+        { id: 920, title: 'Automated approval', description: 'Public resource', status: 'Approved', auto_review_outcome: 'auto_approved', auto_review_score: 86.4, created_at: '2026-12-08T00:00:00Z', contributor: { name: 'Contributor' }, subjects: [], grade_levels: [] },
+        { id: 921, title: 'Manual approval', description: 'Public resource', status: 'Approved', auto_review_outcome: null, auto_review_score: null, created_at: '2026-12-08T00:00:00Z', contributor: { name: 'Contributor' }, subjects: [], grade_levels: [] },
+        { id: 922, title: 'Pending assessment', description: 'Pending resource', status: 'Pending', auto_review_outcome: 'manual_queue', auto_review_score: 55, created_at: '2026-12-08T00:00:00Z', contributor: { name: 'Contributor' }, subjects: [], grade_levels: [] },
+        { id: 923, title: 'Auto rejection', description: 'Rejected resource', status: 'Rejected', auto_review_outcome: 'auto_rejected', auto_review_score: 22, created_at: '2026-12-08T00:00:00Z', contributor: { name: 'Contributor' }, subjects: [], grade_levels: [] },
+    ];
+    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="repository"><main id="app-content"></main></body></html>`, { url: 'http://localhost/repository', runScripts: 'outside-only' });
+    dom.window.BayaniBackend = { kind: 'repository', materials: { data: records, total: records.length, current_page: 1, last_page: 1 }, subjects: [], grade_levels: [], curricula: [], material_types: [], tracks: [], strands: [], categories: [] };
+    dom.window.BayaniAuth = null;
+    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.eval(productionScript);
+    const badges = [...dom.window.document.querySelectorAll('.material-card-title .badge')];
+    assert.equal(badges.length, 1);
+    assert.equal(badges[0].textContent.trim(), 'Auto-approved · 86%');
+    assert.equal(dom.window.document.querySelectorAll('.material-card-title').length, 4);
+    dom.window.close();
+});
+
+test('auto-approved percentage badge is present in contributor detail, admin review, and management rows', () => {
+    const material = {
+        id: 925, title: 'Validated high-school resource', description: 'Curriculum-aligned science resource.',
+        attachment_type: 'instructional_material', status: 'Approved', auto_review_outcome: 'auto_approved',
+        auto_review_score: 91, auto_review_matched_keywords: ['science'], auto_review_missing_keywords: [],
+        auto_review_breakdown: { keyword_coverage: { label: 'Keyword coverage', score: 100, weight: 25, weighted_score: 25 } },
+        created_at: '2026-12-08T00:00:00Z', published_at: '2026-12-08T00:00:00Z',
+        contributor: { name: 'Contributor' }, category: { name: 'Curricular' }, subjects: [], grade_levels: [], reviews: [], attachments: [],
+    };
+    const render = (page, role, backend, url) => {
+        const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="${page}"><main id="app-content"></main><div id="toast-host"></div><div id="confirm-modal"><div id="confirm-message"></div><button id="confirm-action"></button></div></body></html>`, { url, runScripts: 'outside-only' });
+        dom.window.BayaniAuth = { id: 1, name: 'Test User', role };
+        dom.window.BayaniBackend = backend;
+        dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], users: () => [], role: () => role, currentProfile: () => ({ name: 'Test User' }), preferences: () => ({ theme: 'light', notifications: {} }) };
+        dom.window.eval(themeScript);
+        dom.window.eval(productionScript);
+        return dom;
+    };
+    const contributor = render('submission-detail', 'contributor', { kind: 'material', material, contributor_view: true, auto_review_history: [] }, 'http://localhost/contributor/submissions/925');
+    assert.equal(contributor.window.document.querySelector('.workspace-content h2 .badge')?.textContent.trim(), 'Auto-approved · 91%');
+    assert.match(contributor.window.document.querySelector('#app-content').textContent, /Automated assessment/);
+    contributor.window.close();
+
+    const adminReview = render('review', 'admin', { kind: 'material', material, transitions: ['Pending', 'Rejected'], auto_review_history: [] }, 'http://localhost/admin/review/925');
+    assert.equal(adminReview.window.document.querySelector('[data-review-details-panel] h2 .badge')?.textContent.trim(), 'Auto-approved · 91%');
+    adminReview.window.close();
+
+    const manage = render('manage-materials', 'admin', { kind: 'records', materials: { data: [material], current_page: 1, last_page: 1, total: 1 }, categories: [], curricula: [], subjects: [], grade_levels: [], contributors: [], material_types: [], tracks: [], strands: [] }, 'http://localhost/admin/materials');
+    assert.equal(manage.window.document.querySelector('tbody .badge')?.textContent.trim(), 'Auto-approved · 91%');
+    manage.window.close();
+});
+
+test('admin automated review settings and score logs render database-backed controls and evidence', () => {
+    const render = (page, backend, url) => {
+        const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="${page}"><main id="app-content"></main><div id="toast-host"></div><div id="confirm-modal"><div id="confirm-message"></div><button id="confirm-action"></button></div></body></html>`, { url, runScripts: 'outside-only' });
+        dom.window.BayaniAuth = { id: 1, name: 'Admin', role: 'admin' };
+        dom.window.BayaniBackend = backend;
+        dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], users: () => [], role: () => 'admin', currentProfile: () => ({ name: 'Admin' }), preferences: () => ({ theme: 'light', notifications: {} }) };
+        dom.window.eval(themeScript);
+        dom.window.eval(productionScript);
+        return dom;
+    };
+    const weights = { curriculum_alignment: 15, subject_grade_alignment: 25, keyword_coverage: 25, instructional_structure: 15, metadata_completeness: 15, readable_text: 5 };
+    const labels = Object.fromEntries(Object.keys(weights).map(key => [key, key]));
+    const settings = render('system-settings', { kind: 'auto-review-settings', settings: { approval_threshold: 80, rejection_threshold: 40, auto_reject_enabled: true, weights, weight_labels: labels, keywords: '' } }, 'http://localhost/admin/system-settings');
+    const form = settings.window.document.querySelector('#system-settings-form');
+    assert.equal(form.getAttribute('method'), 'POST');
+    assert.equal(form.querySelectorAll('[name^="weights["]').length, 6);
+    assert.equal(form.querySelector('[name="auto_reject_enabled"][type="checkbox"]').checked, true);
+    const submit = new settings.window.Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(submit);
+    assert.equal(submit.defaultPrevented, false, 'the real admin settings form must submit to Laravel');
+    settings.window.close();
+
+    const logs = render('auto-approval-logs', { kind: 'auto-review-logs', outcomes: ['auto_approved', 'manual_queue', 'auto_rejected'], logs: { data: [{ id: 1, outcome: 'auto_rejected', title: 'Low score material', resource_url: '/admin/review/55', score: 22, thresholds: { approval: 80, rejection: 40, auto_reject_enabled: true }, matched_keywords: ['science'], missing_keywords: ['ecosystems'], breakdown: { keyword_coverage: { label: 'Keyword coverage', score: 25, weight: 25, weighted_score: 6.25 } }, reason: 'Score below threshold', created_at: '2026-12-08T00:00:00Z' }], current_page: 1, last_page: 1, total: 1 } }, 'http://localhost/admin/auto-approval-logs?outcome=auto_rejected');
+    assert.match(logs.window.document.querySelector('#app-content').textContent, /Auto-Approval Logs/);
+    assert.match(logs.window.document.querySelector('#app-content').textContent, /22\.00%/);
+    assert.match(logs.window.document.querySelector('#app-content').textContent, /ecosystems/);
+    assert.equal(logs.window.document.querySelector('#auto-outcome-filter').value, 'auto_rejected');
+    assert.equal(logs.window.document.querySelector('a[href="/admin/review/55"]')?.textContent, 'Low score material');
+    logs.window.close();
+});
+
 test('repository type badge stays in its own label row below the preview', () => {
     const record = {
         id: 913, title: 'Archived resource', description: 'Public archive item', status: 'Approved', has_file: false,
