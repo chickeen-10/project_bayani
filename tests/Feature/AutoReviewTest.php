@@ -76,7 +76,7 @@ class AutoReviewTest extends TestCase
 
     public function test_low_score_is_auto_rejected_with_revision_feedback_and_log(): void
     {
-        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), $this->payload('Unreadable unrelated content.'))
+        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), $this->payload('Unrelated text with enough readable content to evaluate.'))
             ->assertRedirect(route('contributor.submissions'))
             ->assertSessionHas('status', 'Material automatically rejected. Review the feedback and revise it before resubmitting.');
 
@@ -91,9 +91,31 @@ class AutoReviewTest extends TestCase
             ->assertSee('"auto_review_missing_keywords"', false);
     }
 
+    public function test_pdf_without_extractable_text_is_queued_for_manual_review(): void
+    {
+        $stream = 'BT (short) Tj ET';
+        $scannedPdf = UploadedFile::fake()->createWithContent(
+            'scanned-lesson.pdf',
+            "%PDF-1.4\n1 0 obj\n<< /Length ".strlen($stream)." >>\nstream\n".$stream."\nendstream\nendobj\n%%EOF",
+        );
+
+        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), [
+            ...$this->payload(''),
+            'attachments' => [$scannedPdf],
+        ])->assertRedirect(route('contributor.submissions'))
+            ->assertSessionHas('status', 'Material submitted for manual administrator review.');
+
+        $material = Material::where('title', 'Science learning module')->firstOrFail();
+        $this->assertSame('Pending', $material->status);
+        $this->assertSame('manual_queue', $material->auto_review_outcome);
+        $log = DB::table('activity_logs')->where('action', 'material.manual_queue')->where('subject_id', $material->id)->first();
+        $this->assertStringContainsString('could not assess the file text', json_decode($log->details, true)['reason']);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'material.manual_queue', 'subject_id' => $material->id]);
+    }
+
     public function test_contributor_resubmission_is_assessed_again_and_replaces_the_current_decision(): void
     {
-        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), $this->payload('unrelated'))
+        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), $this->payload(str_repeat('unrelated ', 6)))
             ->assertRedirect(route('contributor.submissions'));
         $material = Material::where('title', 'Science learning module')->firstOrFail();
         $this->assertSame('Rejected', $material->status);
@@ -123,7 +145,7 @@ class AutoReviewTest extends TestCase
             'weights' => AutoReviewService::WEIGHTS,
             'keywords' => '',
         ]);
-        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), $this->payload('unrelated'))
+        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), $this->payload(str_repeat('unrelated ', 6)))
             ->assertRedirect(route('contributor.submissions'));
 
         $material = Material::where('title', 'Science learning module')->firstOrFail();
@@ -206,7 +228,7 @@ class AutoReviewTest extends TestCase
 
     public function test_auto_review_logs_support_admin_outcome_filtering(): void
     {
-        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), $this->payload('unrelated'))
+        $this->actingAs($this->contributor)->post(route('contributor.submissions.store'), $this->payload(str_repeat('unrelated ', 6)))
             ->assertRedirect(route('contributor.submissions'));
         $material = Material::where('title', 'Science learning module')->firstOrFail();
         $admin = User::factory()->create(['role' => 'admin']);

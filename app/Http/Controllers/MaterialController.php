@@ -338,7 +338,7 @@ class MaterialController extends Controller
         return back()->with('status', 'Attachment settings saved.');
     }
 
-    public function removeAttachment(Request $request, Material $material, MaterialAttachment $attachment): RedirectResponse
+    public function removeAttachment(Request $request, Material $material, MaterialAttachment $attachment): RedirectResponse|\Illuminate\Http\Response
     {
         $this->authorizeMaterial($request, $material, true);
         abort_unless((int) $attachment->material_id === (int) $material->id, 404);
@@ -359,7 +359,9 @@ class MaterialController extends Controller
         $thumbnailReferenced = $attachment->thumbnail_path && (DB::table('material_attachments')->where('thumbnail_path', $attachment->thumbnail_path)->exists()
             || Material::withTrashed()->where('thumbnail_path', $attachment->thumbnail_path)->exists());
         if (!$thumbnailReferenced && $attachment->thumbnail_path && str_starts_with($attachment->thumbnail_path, 'thumbnails/')) Storage::disk($attachment->storage_disk)->delete($attachment->thumbnail_path);
-        return back()->with('status', 'Attachment removed.');
+        return $request->expectsJson()
+            ? response()->noContent()
+            : back()->with('status', 'Attachment removed.');
     }
 
     private function setPrimary(Material $material, MaterialAttachment $attachment): void
@@ -776,7 +778,14 @@ class MaterialController extends Controller
             $available=DB::table('curriculum_subjects')->where('curriculum_id',$data['curriculum_id'])->where('subject_id',$subject)->where('grade_level_id',$grade)->where('status','active')
                 ->where(function ($q) use ($data): void { $q->whereNull('track_id'); if (!empty($data['track_id'])) $q->orWhere('track_id', $data['track_id']); })
                 ->where(function ($q) use ($data): void { $q->whereNull('strand_id'); if (!empty($data['strand_id'])) $q->orWhere('strand_id', $data['strand_id']); })->exists();
-            if (!$available) throw \Illuminate\Validation\ValidationException::withMessages(['subjects'=>'A selected subject is not mapped to every selected grade in this curriculum.']);
+            if (!$available) {
+                $subjectName = DB::table('subjects')->where('id', $subject)->value('name') ?? 'Selected subject';
+                $gradeName = DB::table('grade_levels')->where('id', $grade)->value('name') ?? 'selected grade';
+                $curriculumName = DB::table('curricula')->where('id', $data['curriculum_id'])->value('name') ?? 'selected curriculum';
+                throw ValidationException::withMessages([
+                    'subjects' => "{$subjectName} is not mapped to {$gradeName} in {$curriculumName}. Choose a mapped subject/grade combination or contact an administrator to add the verified mapping.",
+                ]);
+            }
         }
         $hasShs=$isInstructionalMaterial && GradeLevel::whereIn('id',$grades)->where('stage','senior_high')->exists();
         if ($hasShs && empty($data['track_id'])) throw \Illuminate\Validation\ValidationException::withMessages(['track_id'=>'Select a Senior High School track.']);
@@ -805,9 +814,9 @@ class MaterialController extends Controller
         $mime = $file->getMimeType();
         $mimeByExtension = [
             'pdf' => ['application/pdf'],
-            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
-            'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip'],
-            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream'],
+            'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip', 'application/octet-stream'],
+            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream'],
             'txt' => ['text/plain'],
             'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'], 'png' => ['image/png'], 'webp' => ['image/webp'],
             'mp4' => ['video/mp4', 'application/mp4'], 'webm' => ['video/webm'],
@@ -833,6 +842,7 @@ class MaterialController extends Controller
                 $archive->close();
             }
             if (!$validOfficeFile) throw ValidationException::withMessages(['file' => 'The Office document is malformed or does not match its extension.']);
+            if ($mime === 'application/octet-stream') $mime = $mimeByExtension[$extension][0];
         }
         $filename = Str::uuid().'.'.$extension;
         $path = null;

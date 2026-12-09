@@ -103,6 +103,7 @@ class AutoReviewService
         $configuration = $this->settings();
         $fileText = [];
         $extractionNotes = [];
+        $hasReadableText = false;
         foreach ($material->attachments as $attachment) {
             $disk = in_array($attachment->storage_disk, ['bayani_uploads', 'local'], true) ? $attachment->storage_disk : 'bayani_uploads';
             $storage = Storage::disk($disk);
@@ -116,7 +117,8 @@ class AutoReviewService
                 $attachment->original_filename,
                 (int) $material->id,
             );
-            if ($result['text'] !== '') {
+            if ($result['readable']) {
+                $hasReadableText = true;
                 $fileText[] = $result['text'];
             }
             if ($result['reason']) {
@@ -134,9 +136,11 @@ class AutoReviewService
         ];
 
         $score = $assessment['score'];
-        $outcome = $score >= $configuration['approval_threshold']
-            ? 'auto_approved'
-            : ($configuration['auto_reject_enabled'] && $score < $configuration['rejection_threshold'] ? 'auto_rejected' : 'manual_queue');
+        $outcome = !$hasReadableText
+            ? 'manual_queue'
+            : ($score >= $configuration['approval_threshold']
+                ? 'auto_approved'
+                : ($configuration['auto_reject_enabled'] && $score < $configuration['rejection_threshold'] ? 'auto_rejected' : 'manual_queue'));
         $status = match ($outcome) {
             'auto_approved' => 'Approved',
             'auto_rejected' => 'Rejected',
@@ -357,7 +361,12 @@ class AutoReviewService
             return sprintf('Automated review scored %.2f%%, meeting the %d%% auto-approval threshold.', $score, $thresholds['approval']);
         }
         if ($outcome === 'manual_queue') {
-            return sprintf('Automated review scored %.2f%%. This is below the %d%% approval threshold and remains in the manual administrator review queue.', $score, $thresholds['approval']);
+            $reason = sprintf('Automated review scored %.2f%%. This is below the %d%% approval threshold and remains in the manual administrator review queue.', $score, $thresholds['approval']);
+            if ($assessment['extraction_notes']) {
+                $reason .= ' Automatic review could not assess the file text: '.implode(' ', $assessment['extraction_notes']);
+            }
+
+            return $reason;
         }
 
         $missing = implode(', ', array_slice($assessment['missing_keywords'], 0, 8));

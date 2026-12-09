@@ -453,6 +453,42 @@ test('built material form posts real multipart files and exposes authorized atta
     dom.window.close();
 });
 
+test('upload subject and grade options require mappings for every selected grade', () => {
+    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"></head><body data-page="upload"><main id="app-content"></main><div id="toast-host"></div></body></html>`, { url: 'http://localhost/contributor/upload', runScripts: 'outside-only' });
+    dom.window.BayaniAuth = { id: 1, name: 'Contributor', role: 'contributor' };
+    dom.window.BayaniBackend = {
+        kind: 'material-form',
+        max_upload_mb: 20,
+        material: { attachment_type: 'instructional_material', curriculum_id: 1 },
+        curricula: [{ id: 1, name: 'MATATAG Curriculum' }],
+        subjects: [{ id: 11, name: 'Araling Panlipunan' }, { id: 12, name: 'English' }],
+        grade_levels: [{ id: 7, name: 'Grade 7' }, { id: 8, name: 'Grade 8' }],
+        material_types: [], tracks: [], strands: [], categories: [],
+        subject_mappings: [
+            { curriculum_id: 1, subject_id: 11, grade_level_id: 8 },
+            { curriculum_id: 1, subject_id: 12, grade_level_id: 7 },
+            { curriculum_id: 1, subject_id: 12, grade_level_id: 8 },
+        ],
+        grade_metadata: [{ id: 7, stage: 'junior_high' }, { id: 8, stage: 'junior_high' }],
+        track_metadata: [], strand_metadata: [],
+    };
+    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'contributor', currentProfile: () => ({ name: 'Contributor' }), preferences: () => ({}) };
+    dom.window.eval(productionScript);
+    const form = dom.window.document.querySelector('#db-material-form');
+    const grade7 = form.querySelector('#grade_levels-7');
+    const grade8 = form.querySelector('#grade_levels-8');
+    grade7.checked = true;
+    grade7.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    grade8.checked = true;
+    grade8.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    assert.equal(form.querySelector('#subjects-11').closest('.form-check').hidden, true, 'AP is not offered for a grade combination missing Grade 7');
+    assert.equal(form.querySelector('#subjects-12').closest('.form-check').hidden, false, 'English is available for both selected grades');
+    grade7.checked = false;
+    grade7.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    assert.equal(form.querySelector('#subjects-11').closest('.form-check').hidden, false, 'AP becomes selectable for its mapped Grade 8');
+    dom.window.close();
+});
+
 test('new non-instructional submissions still require an attachment', () => {
     const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"></head><body data-page="upload"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">Project BAYANI</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container bayani-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only' });
     const { window } = dom;

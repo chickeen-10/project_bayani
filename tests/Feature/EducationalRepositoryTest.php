@@ -69,7 +69,9 @@ class EducationalRepositoryTest extends TestCase
         $user=User::factory()->create(['role'=>'contributor']); $curriculum=DB::table('curricula')->where('code','MATATAG')->first();
         $subject=DB::table('subjects')->insertGetId(['name'=>'Unmapped subject','created_at'=>now(),'updated_at'=>now()]);
         $g2=DB::table('grade_levels')->where('code','G2')->first();
-        $this->actingAs($user)->from('/contributor/upload')->post('/contributor/submissions',['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Invalid mapping','description'=>'Test','curriculum_id'=>$curriculum->id,'subjects'=>[$subject],'grade_levels'=>[$g2->id],'intent'=>'draft'])->assertSessionHasErrors('subjects');
+        $this->actingAs($user)->from('/contributor/upload')->post('/contributor/submissions',['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Invalid mapping','description'=>'Test','curriculum_id'=>$curriculum->id,'subjects'=>[$subject],'grade_levels'=>[$g2->id],'intent'=>'draft'])->assertSessionHasErrors([
+            'subjects' => 'Unmapped subject is not mapped to Grade 2 in MATATAG Curriculum. Choose a mapped subject/grade combination or contact an administrator to add the verified mapping.',
+        ]);
         $shs=DB::table('grade_levels')->where('code','G11')->first();
         $this->from('/contributor/upload')->post('/contributor/submissions',['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'SHS resource','description'=>'Test','grade_levels'=>[$shs->id],'intent'=>'draft'])->assertSessionHasErrors('track_id');
         $this->assertDatabaseCount('materials',0);

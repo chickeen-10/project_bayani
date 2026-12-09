@@ -240,6 +240,51 @@ class MaterialFileStorageTest extends TestCase
         $this->assertDatabaseHas('materials', ['title' => 'Valid Office lesson', 'original_filename' => 'lesson.docx']);
     }
 
+    public function test_valid_office_archive_with_generic_mime_is_accepted_but_invalid_archive_is_rejected(): void
+    {
+        $owner = User::factory()->create(['role' => 'contributor']);
+        $archivePath = tempnam(sys_get_temp_dir(), 'bayani-pptx-');
+        $invalidArchivePath = tempnam(sys_get_temp_dir(), 'bayani-invalid-pptx-');
+        $archive = new \ZipArchive();
+        $archive->open($archivePath, \ZipArchive::OVERWRITE);
+        $archive->addFromString('[Content_Types].xml', '<Types/>');
+        $archive->addFromString('ppt/presentation.xml', '<presentation/>');
+        $archive->close();
+        file_put_contents($invalidArchivePath, 'Not an Office archive.');
+
+        try {
+            $genericMimePptx = new class($archivePath, 'lesson.pptx', 'application/octet-stream', UPLOAD_ERR_OK, true) extends UploadedFile {
+                public function getMimeType(): ?string
+                {
+                    return 'application/octet-stream';
+                }
+            };
+            $payload = $this->payload($this->png());
+            unset($payload['file']);
+            $payload['attachments'] = [$genericMimePptx];
+            $this->actingAs($owner)->post(route('contributor.submissions.store'), $payload)->assertRedirect(route('contributor.submissions'));
+
+            $this->assertDatabaseHas('material_attachments', [
+                'original_filename' => 'lesson.pptx',
+                'mime_type' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            ]);
+
+            $invalidPptx = new class($invalidArchivePath, 'broken.pptx', 'application/octet-stream', UPLOAD_ERR_OK, true) extends UploadedFile {
+                public function getMimeType(): ?string
+                {
+                    return 'application/octet-stream';
+                }
+            };
+            $invalidPayload = $this->payload($this->png());
+            unset($invalidPayload['file']);
+            $invalidPayload['attachments'] = [$invalidPptx];
+            $this->from('/contributor/upload')->post(route('contributor.submissions.store'), $invalidPayload)->assertSessionHasErrors('file');
+        } finally {
+            @unlink($archivePath);
+            @unlink($invalidArchivePath);
+        }
+    }
+
     public function test_storage_failure_returns_a_validation_error_without_saving_a_material(): void
     {
         $owner = User::factory()->create(['role' => 'contributor']);
@@ -303,6 +348,49 @@ class MaterialFileStorageTest extends TestCase
         $this->assertDatabaseHas('curriculum_subjects', ['curriculum_id' => $legacyId, 'subject_id' => \DB::table('subjects')->where('name', 'Edukasyon sa Pagpapakatao (EsP)')->value('id'), 'grade_level_id' => \DB::table('grade_levels')->where('code', 'G2')->value('id'), 'status' => 'active']);
         $this->assertDatabaseHas('curriculum_subjects', ['curriculum_id' => $legacyId, 'subject_id' => \DB::table('subjects')->where('name', 'Mother Tongue')->value('id'), 'grade_level_id' => \DB::table('grade_levels')->where('code', 'G2')->value('id'), 'status' => 'active']);
         $this->from('/contributor/upload')->post(route('contributor.submissions.store'), [...$payload, 'grade_levels' => [\DB::table('grade_levels')->where('code', 'G3')->value('id')]])->assertSessionHasErrors('subjects');
+    }
+
+    public function test_matatag_grade_8_learning_areas_are_mapped_and_araling_panalipunan_uploads(): void
+    {
+        $owner = User::factory()->create(['role' => 'contributor']);
+        $curriculumId = \DB::table('curricula')->where('code', 'MATATAG')->value('id');
+        $gradeId = \DB::table('grade_levels')->where('code', 'G8')->value('id');
+        $learningAreas = ['Filipino', 'English', 'Science', 'Mathematics', 'Araling Panlipunan', 'MAPEH', 'EPP/TLE', 'GMRC'];
+
+        foreach ($learningAreas as $name) {
+            $subjectId = \DB::table('subjects')->where('name', $name)->value('id');
+            $this->assertDatabaseHas('curriculum_subjects', [
+                'curriculum_id' => $curriculumId,
+                'subject_id' => $subjectId,
+                'grade_level_id' => $gradeId,
+                'school_year' => '2026-2027',
+                'status' => 'active',
+            ]);
+        }
+
+        $subjectId = \DB::table('subjects')->where('name', 'Araling Panlipunan')->value('id');
+        $legacyCurriculumId = \DB::table('curricula')->where('code', 'K12-LEGACY')->value('id');
+        $this->assertDatabaseHas('curriculum_subjects', [
+            'curriculum_id' => $legacyCurriculumId,
+            'subject_id' => $subjectId,
+            'grade_level_id' => $gradeId,
+            'status' => 'active',
+        ]);
+        $this->actingAs($owner)->post(route('contributor.submissions.store'), [
+            'attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL,
+            'title' => 'Grade 8 Araling Panlipunan',
+            'curriculum_id' => $curriculumId,
+            'subjects' => [$subjectId],
+            'grade_levels' => [$gradeId],
+            'attachments' => [$this->png('grade-8-ap.png')],
+            'intent' => 'submit',
+        ])->assertRedirect(route('contributor.submissions'));
+
+        $material = Material::where('title', 'Grade 8 Araling Panlipunan')->firstOrFail();
+        $this->assertNotNull($material->submitted_at);
+        $this->assertSame([$subjectId], $material->subjects()->pluck('subjects.id')->all());
+        $this->assertSame([$gradeId], $material->gradeLevels()->pluck('grade_levels.id')->all());
+        Storage::disk('bayani_uploads')->assertExists($material->file_path);
     }
 
     public function test_subject_mapping_can_restrict_an_shs_subject_to_its_verified_strand(): void
@@ -373,6 +461,36 @@ class MaterialFileStorageTest extends TestCase
         $this->assertDatabaseMissing('material_attachments',['id'=>$first->id]);
         Storage::disk('bayani_uploads')->assertMissing($first->stored_path);
         Storage::disk('bayani_uploads')->assertExists($second->stored_path);
+    }
+
+    public function test_contributor_can_remove_primary_attachment_from_an_auto_rejected_submission(): void
+    {
+        $owner = User::factory()->create(['role' => 'contributor']);
+        $other = User::factory()->create(['role' => 'contributor']);
+        $this->actingAs($owner)->post(route('contributor.submissions.store'), [
+            ...$this->payload($this->png('rejected.png')),
+            'intent' => 'draft',
+        ])->assertRedirect(route('contributor.submissions'));
+
+        $material = Material::firstOrFail();
+        $material->update(['status' => 'Rejected']);
+        $attachment = $material->attachments()->firstOrFail();
+
+        $this->actingAs($other)->withHeaders(['Accept' => 'application/json'])
+            ->delete(route('contributor.attachments.remove', [$material, $attachment]))
+            ->assertForbidden();
+
+        $this->actingAs($owner)->withHeaders(['Accept' => 'application/json'])
+            ->delete(route('contributor.attachments.remove', [$material, $attachment]))
+            ->assertNoContent();
+
+        $this->assertDatabaseMissing('material_attachments', ['id' => $attachment->id]);
+        $this->assertDatabaseHas('materials', [
+            'id' => $material->id,
+            'status' => 'Rejected',
+            'file_path' => null,
+        ]);
+        Storage::disk('bayani_uploads')->assertMissing($attachment->stored_path);
     }
 
     public function test_multiple_file_validation_is_per_file_and_rejects_oversized_combined_payload(): void
