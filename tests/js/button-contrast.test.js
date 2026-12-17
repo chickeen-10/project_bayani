@@ -25,11 +25,11 @@ function contrast(foreground, background) {
 }
 
 test('outline-primary keeps readable foregrounds across hover, focus, and active states', () => {
-  assert.match(css, /\.btn\.btn-outline-primary:not\(:disabled\):not\(\.disabled\):hover,[\s\S]*?\.btn\.btn-outline-primary:not\(:disabled\):not\(\.disabled\):focus-visible,[\s\S]*?\.btn\.btn-outline-primary:not\(:disabled\):not\(\.disabled\):active\s*\{[^}]*color:\s*var\(--bayani-primary-contrast\)[^}]*background-color:\s*var\(--bayani-primary\)/);
+  assert.match(css, /\.btn\.btn-outline-primary:not\(:disabled\):not\(\.disabled\):hover,[\s\S]*?\.btn\.btn-outline-primary:not\(:disabled\):not\(\.disabled\):focus-visible,[\s\S]*?\.btn\.btn-outline-primary:not\(:disabled\):not\(\.disabled\):active\s*\{[^}]*color:\s*var\(--binaaklatan-primary-contrast\)[^}]*background-color:\s*var\(--binaaklatan-primary\)/);
 
   const themes = [tokens(':root'), tokens('html[data-theme="dark"]')];
   for (const theme of themes) {
-    assert.ok(contrast(theme['bayani-primary-contrast'], theme['bayani-primary']) >= 4.5,
+    assert.ok(contrast(theme['binaaklatan-primary-contrast'], theme['binaaklatan-primary']) >= 4.5,
       'Outline button hover/focus/active colors must meet WCAG AA for normal text');
   }
 

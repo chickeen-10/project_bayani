@@ -93,7 +93,7 @@ class MaterialTextExtractorTest extends TestCase
 
     private function temporaryFile(string $contents): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'bayani-auto-review-');
+        $path = tempnam(sys_get_temp_dir(), 'binaaklatan-auto-review-');
         file_put_contents($path, $contents);
         $this->temporaryFiles[] = $path;
 

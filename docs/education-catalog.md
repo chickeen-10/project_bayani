@@ -61,7 +61,7 @@ The administrator catalog still permits new subjects and mappings to be reviewed
 
 `curriculum_subjects` stores `curriculum_id`, `subject_id`, `grade_level_id`, optional `track_id` and `strand_id`, classification, applicable school year, and status. The uniqueness key includes the curriculum, subject, grade, track, and strand. Material subject and grade pivots remain unchanged.
 
-Before the Phase 6 MySQL migrations, MariaDB `project_bayani` was backed up with `mysqldump --single-transaction --routines --triggers` to `storage/app/backups/project_bayani_pre_phase6_file_storage_20261027.sql` (45,867 bytes). Migrations 000006–000010 are additive. Existing user and material records are preserved; the live checkpoint began with one user and no materials.
+Before the Phase 6 MySQL migrations, MariaDB `project_binaaklatan` was backed up with `mysqldump --single-transaction --routines --triggers` to `storage/app/backups/project_binaaklatan_pre_phase6_file_storage_20261027.sql` (45,867 bytes). Migrations 000006–000010 are additive. Existing user and material records are preserved; the live checkpoint began with one user and no materials.
 
 ## Current limitations
 

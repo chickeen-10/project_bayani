@@ -18,7 +18,7 @@ class CmsController extends Controller
     {
         [$model, $key, $heading] = $this->type($type);
         $records = $model::withCount(['materials' => fn ($query) => $query->withTrashed()])->orderBy('name')->paginate(20);
-        return view('bayani', ['page' => $type, 'backend' => ['kind' => 'cms', 'type' => $type, 'records' => $records, 'heading' => $heading]]);
+        return view('binaaklatan', ['page' => $type, 'backend' => ['kind' => 'cms', 'type' => $type, 'records' => $records, 'heading' => $heading]]);
     }
 
     public function store(Request $request, string $type): RedirectResponse

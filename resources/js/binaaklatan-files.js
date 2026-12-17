@@ -1,9 +1,9 @@
-import { renderPdfCover } from "./bayani-pdf.js";
+import { renderPdfCover } from "./binaaklatan-pdf.js";
 // Browser-only file adapter. Never substitute a bundled sample for missing bytes.
 export function fileUrl(material, storage) {
     if (!material?.fileToken) return '';
     try {
-        const value = (storage || globalThis.sessionStorage).getItem(`bayani.file.${material.fileToken}`) || '';
+        const value = (storage || globalThis.sessionStorage).getItem(`binaaklatan.file.${material.fileToken}`) || '';
         return /^data:(application\/pdf|image\/(png|jpeg|webp));base64,/.test(value) ? value : '';
     } catch { return ''; }
 }

@@ -10,7 +10,7 @@ class OpenXmlPreviewServiceTest extends TestCase
 {
     private function officeArchive(array $members): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'bayani-office-');
+        $path = tempnam(sys_get_temp_dir(), 'binaaklatan-office-');
         $zip = new ZipArchive();
         $this->assertTrue($zip->open($path, ZipArchive::OVERWRITE));
         foreach ($members as $name => $contents) {

@@ -9,7 +9,7 @@ export function isRenderableOfficeThumbnailResponse(response) {
     if (!response?.ok) return false;
     const type = response.headers?.get('content-type') || '';
     return /^image\/(jpeg|png|webp)$/i.test(type)
-        || (/^image\/svg\+xml(?:;|$)/i.test(type) && response.headers?.get('X-Bayani-Thumbnail') === 'content');
+        || (/^image\/svg\+xml(?:;|$)/i.test(type) && response.headers?.get('X-BinaAklatan-Thumbnail') === 'content');
 }
 
 function showOfficeThumbnailFallback(image) {

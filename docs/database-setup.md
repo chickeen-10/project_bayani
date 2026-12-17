@@ -1,18 +1,18 @@
-# Project BAYANI database foundation
+# BinaAklatan database foundation
 
 The application remains a browser-local prototype. This phase adds the Laravel schema and Eloquent model foundation; it does not connect the prototype UI to MySQL or import browser data.
 
 ## Local XAMPP setup
 
 1. Start MySQL in XAMPP and confirm the port shown in its control panel. The conventional port is `3306`, but use the port configured on this machine.
-2. Create an empty database named `project_bayani` in phpMyAdmin (or with an authorized MySQL account). Use `utf8mb4` / `utf8mb4_unicode_ci` when choosing a collation.
+2. Create an empty database named `project_binaaklatan` in phpMyAdmin (or with an authorized MySQL account). Use `utf8mb4` / `utf8mb4_unicode_ci` when choosing a collation.
 3. Back up the existing `.env`, then set its local database entries to the values verified for this XAMPP installation. Typical defaults are shown below; they are examples, not credentials verified by this project:
 
    ```dotenv
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
    DB_PORT=3306
-   DB_DATABASE=project_bayani
+   DB_DATABASE=project_binaaklatan
    DB_USERNAME=root
    DB_PASSWORD=
    ```
@@ -51,6 +51,6 @@ Material status values preserve prototype spelling: `Draft`, `Pending`, `Approve
 
 PHPUnit forces SQLite `:memory:` for test runs. `RefreshDatabase` therefore never operates on the developer's `.env` database. The database tests cover migration tables, relationships, status rules, unique favorites, and foreign-key enforcement.
 
-The prototype's `bayani.demo.v1` localStorage object stores materials, taxonomy arrays, role-keyed demo profiles, user records, preferences, notifications, activity, favorites, recently viewed IDs, download history, and feedback. `bayani.role` only switches the demo view; it is not an authenticated user. Temporary files are in tab-scoped sessionStorage. No automatic export/import is possible or performed here.
+The prototype's `binaaklatan.demo.v1` localStorage object stores materials, taxonomy arrays, role-keyed demo profiles, user records, preferences, notifications, activity, favorites, recently viewed IDs, download history, and feedback. `binaaklatan.role` only switches the demo view; it is not an authenticated user. Temporary files are in tab-scoped sessionStorage. No automatic export/import is possible or performed here.
 
 Phase 4 should first define real authentication and roles, then add policies/request validation and transactional material/review workflows, durable private file storage, API or controller integration, and an explicit user-controlled data export/import path if browser records need to move. Decide how event histories and browser-only file bytes are treated before importing data.

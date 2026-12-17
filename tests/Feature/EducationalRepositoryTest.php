@@ -23,7 +23,7 @@ class EducationalRepositoryTest extends TestCase
         $this->assertSame(4, DB::table('categories')->where('status', 'active')->count());
         $this->assertDatabaseHas('categories', [
             'name' => 'Teaching and Planning',
-            'description' => 'Project BAYANI organizational grouping; use Material Type for the specific resource format.',
+            'description' => 'BinaAklatan organizational grouping; use Material Type for the specific resource format.',
             'status' => 'active',
         ]);
     }

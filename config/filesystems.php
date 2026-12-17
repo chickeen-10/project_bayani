@@ -38,7 +38,7 @@ return [
             'report' => false,
         ],
 
-        'bayani_uploads' => [
+        'binaaklatan_uploads' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => false,

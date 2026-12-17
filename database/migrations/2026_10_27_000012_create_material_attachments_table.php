@@ -15,7 +15,7 @@ return new class extends Migration
             $table->foreignId('material_id')->constrained()->cascadeOnDelete();
             $table->string('original_filename');
             $table->string('stored_path');
-            $table->string('storage_disk', 40)->default('bayani_uploads');
+            $table->string('storage_disk', 40)->default('binaaklatan_uploads');
             $table->string('mime_type', 120)->nullable();
             $table->unsignedBigInteger('file_size');
             $table->char('sha256', 64)->nullable();
@@ -38,7 +38,7 @@ return new class extends Migration
                 'material_id' => $material->id,
                 'original_filename' => $material->original_filename ?: basename($material->file_path),
                 'stored_path' => $material->file_path,
-                'storage_disk' => $material->file_disk ?: 'bayani_uploads',
+                'storage_disk' => $material->file_disk ?: 'binaaklatan_uploads',
                 'mime_type' => $material->file_type,
                 'file_size' => $material->file_size ?: 0,
                 'sha256' => $material->file_sha256,

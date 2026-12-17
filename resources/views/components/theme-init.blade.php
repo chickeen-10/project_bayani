@@ -1,6 +1,6 @@
 <script>
 (() => {
-    const themeKey = 'bayani.theme';
+    const themeKey = 'binaaklatan.theme';
     const validThemes = ['light', 'dark', 'system'];
     const root = document.documentElement;
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
@@ -9,7 +9,7 @@
         try {
             const direct = localStorage.getItem(themeKey);
             if (validThemes.includes(direct)) return direct;
-            const data = JSON.parse(localStorage.getItem('bayani.demo.v1') || 'null');
+            const data = JSON.parse(localStorage.getItem('binaaklatan.demo.v1') || 'null');
             const nested = data?.accountPreferences?.theme;
             return validThemes.includes(nested) ? nested : 'light';
         } catch (_) {
@@ -32,7 +32,7 @@
         return apply(selected);
     };
 
-    window.BayaniTheme = { apply, save, preference: savedPreference };
+    window.BinaAklatanTheme = { apply, save, preference: savedPreference };
     apply(savedPreference());
     media?.addEventListener?.('change', () => {
         if (savedPreference() === 'system') apply('system');

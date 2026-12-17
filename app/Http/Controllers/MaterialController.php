@@ -34,7 +34,7 @@ class MaterialController extends Controller
     public function home()
     {
         $approved = Material::where('status', 'Approved')->whereIn('attachment_type', Material::PUBLIC_ATTACHMENT_TYPES);
-        return view('bayani', ['page' => 'home', 'backend' => ['kind' => 'home', 'featured' => (clone $approved)->withCount('attachments')->with(['category:id,name', 'contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name'])->latest('published_at')->limit(3)->get(), 'stats' => [
+        return view('binaaklatan', ['page' => 'home', 'backend' => ['kind' => 'home', 'featured' => (clone $approved)->withCount('attachments')->with(['category:id,name', 'contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name'])->latest('published_at')->limit(3)->get(), 'stats' => [
             'approved' => (clone $approved)->count(), 'subjects' => Subject::where('status', 'active')->count(),
             'curricula' => Curriculum::where('status', 'active')->count(), 'material_types' => MaterialType::where('status', 'active')->count(),
         ]]]);
@@ -60,7 +60,7 @@ class MaterialController extends Controller
             'favorite_ids' => $request->user()?->favorites()->pluck('materials.id')->map(fn ($id) => (int) $id)->all() ?? [],
             'filter_values' => $request->only(['q','subject','curriculum','grade','material_type','track','strand','category','contributor','sort']),
         ];
-        return view('bayani', ['page' => 'repository', 'backend' => ['kind' => 'repository', ...$data]]);
+        return view('binaaklatan', ['page' => 'repository', 'backend' => ['kind' => 'repository', ...$data]]);
     }
 
     public function show(Request $request, Material $material)
@@ -69,7 +69,7 @@ class MaterialController extends Controller
         abort_unless($isPublic || $this->canViewRestrictedMaterial($request->user(), $material), 404);
         $material->load(['category:id,name', 'contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name','attachments']);
         if ($request->user()) $material->loadExists(['favoritedBy as is_favorited' => fn ($q) => $q->where('users.id', $request->user()->id)]);
-        return view('bayani', ['page' => 'material', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material]]);
+        return view('binaaklatan', ['page' => 'material', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material]]);
     }
 
     public function preview(Request $request, Material $material, OpenXmlPreviewService $documents)
@@ -80,7 +80,7 @@ class MaterialController extends Controller
         if (in_array($extension, ['xlsx', 'docx', 'pdf'], true)) {
             if ($extension === 'pdf') {
                 $material->loadMissing(['category:id,name','contributor:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name']);
-                return view('bayani',['page'=>'file-preview','itemId'=>$material->id,'backend'=>['kind'=>'file-preview','material'=>$material,'format'=>'pdf','preview_data'=>[],'preview_error'=>null,'preview_url'=>route('preview',[$material,'stream'=>1]),'download_url'=>route('materials.file',$material),'resource_url'=>$resourceUrl]]);
+                return view('binaaklatan',['page'=>'file-preview','itemId'=>$material->id,'backend'=>['kind'=>'file-preview','material'=>$material,'format'=>'pdf','preview_data'=>[],'preview_error'=>null,'preview_url'=>route('preview',[$material,'stream'=>1]),'download_url'=>route('materials.file',$material),'resource_url'=>$resourceUrl]]);
             }
             try {
                 $data = $extension === 'xlsx' ? $documents->spreadsheet($sourcePath) : $documents->document($sourcePath);
@@ -91,7 +91,7 @@ class MaterialController extends Controller
             }
 
             $material->loadMissing(['category:id,name', 'contributor:id,name', 'curriculum:id,name', 'materialType:id,name', 'subjects:id,name', 'gradeLevels:id,name', 'track:id,name', 'strand:id,name']);
-            return view('bayani', [
+            return view('binaaklatan', [
                 'page' => 'file-preview',
                 'itemId' => $material->id,
                 'backend' => [
@@ -124,11 +124,11 @@ class MaterialController extends Controller
         if (in_array($extension, ['jpg','jpeg','png','webp'], true)) return $this->serveFile($request, $this->asMaterial($material, $source), true);
         if ($extension === 'pdf') {
             $viewMaterial=$this->asMaterial($material,$source);
-            return view('bayani',['page'=>'file-preview','itemId'=>$material->id,'backend'=>['kind'=>'file-preview','material'=>$viewMaterial,'format'=>'pdf','preview_data'=>[],'preview_error'=>null,'preview_url'=>route('materials.attachments.preview',[$material,$source,'stream'=>1]),'download_url'=>route('materials.attachments.file',[$material,$source]),'resource_url'=>$resourceUrl]]);
+            return view('binaaklatan',['page'=>'file-preview','itemId'=>$material->id,'backend'=>['kind'=>'file-preview','material'=>$viewMaterial,'format'=>'pdf','preview_data'=>[],'preview_error'=>null,'preview_url'=>route('materials.attachments.preview',[$material,$source,'stream'=>1]),'download_url'=>route('materials.attachments.file',[$material,$source]),'resource_url'=>$resourceUrl]]);
         }
         if (in_array($extension, ['mp4','webm','mp3','wav','ogg'], true)) {
             $viewMaterial = $this->asMaterial($material, $source);
-            return view('bayani', ['page'=>'file-preview','itemId'=>$material->id,'backend'=>[
+            return view('binaaklatan', ['page'=>'file-preview','itemId'=>$material->id,'backend'=>[
                 'kind'=>'file-preview','material'=>$viewMaterial,'format'=>$extension,'preview_data'=>[],
                 'preview_error'=>null,'preview_url'=>$individual ? route('materials.attachments.preview',[$material,$source,'stream'=>1]) : route('preview',[$material,'stream'=>1]),
                 'download_url'=>$individual ? route('materials.attachments.file',[$material,$source]) : route('materials.file',$material),
@@ -137,7 +137,7 @@ class MaterialController extends Controller
         }
         if (!in_array($extension, ['xlsx', 'docx'], true)) {
             $viewMaterial = $this->asMaterial($material, $source);
-            return view('bayani', ['page'=>'file-preview','itemId'=>$material->id,'backend'=>[
+            return view('binaaklatan', ['page'=>'file-preview','itemId'=>$material->id,'backend'=>[
                 'kind'=>'file-preview','material'=>$viewMaterial,'format'=>$extension,'preview_data'=>[],
                 'preview_error'=>null,'preview_url'=>route('materials.attachments.preview',[$material,$source]),
                 'download_url'=>route('materials.attachments.file',[$material,$source]),
@@ -153,7 +153,7 @@ class MaterialController extends Controller
         }
         $viewMaterial = $this->asMaterial($material, $source);
         $viewMaterial->loadMissing(['category:id,name', 'contributor:id,name', 'curriculum:id,name', 'materialType:id,name', 'subjects:id,name', 'gradeLevels:id,name', 'track:id,name', 'strand:id,name']);
-        return view('bayani', [
+        return view('binaaklatan', [
             'page' => 'file-preview', 'itemId' => $material->id,
             'backend' => ['kind' => 'file-preview', 'material' => $viewMaterial, 'format' => $extension,
                 'preview_data' => $data, 'preview_error' => $message,
@@ -216,10 +216,10 @@ class MaterialController extends Controller
         try {
             $thumbnail = $thumbnails->generate($source);
             if ($thumbnail === null) return response($this->thumbnailNoticeSvg($this->thumbnailUnavailableMessage($extension)), 200, ['Content-Type' => 'image/svg+xml; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
-            $disk = $source instanceof MaterialAttachment ? $source->storage_disk : ($source->file_disk ?: 'bayani_uploads');
+            $disk = $source instanceof MaterialAttachment ? $source->storage_disk : ($source->file_disk ?: 'binaaklatan_uploads');
             $body = Storage::disk($disk)->get($thumbnail['path']);
             $headers = ['Content-Type' => $thumbnail['mime'], 'Content-Disposition' => 'inline; filename="thumbnail.'.$extension.'"', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, max-age=3600', 'ETag' => '"'.hash('sha256', $thumbnail['path']).'"'];
-            if (str_starts_with($thumbnail['path'], 'thumbnails/openxml-')) $headers['X-Bayani-Thumbnail'] = 'content';
+            if (str_starts_with($thumbnail['path'], 'thumbnails/openxml-')) $headers['X-BinaAklatan-Thumbnail'] = 'content';
             return response($body, 200, $headers);
         } catch (\Throwable $exception) {
             report($exception);
@@ -261,7 +261,7 @@ class MaterialController extends Controller
                 'X-Content-Type-Options' => 'nosniff',
                 'Cache-Control' => 'private, max-age=3600',
                 'ETag' => '"'.hash('sha256', $thumbnail['path']).'"',
-                ... (str_starts_with($thumbnail['path'], 'thumbnails/openxml-') ? ['X-Bayani-Thumbnail' => 'content'] : []),
+                ... (str_starts_with($thumbnail['path'], 'thumbnails/openxml-') ? ['X-BinaAklatan-Thumbnail' => 'content'] : []),
             ]);
         } catch (\Throwable $exception) {
             report($exception);
@@ -285,7 +285,7 @@ class MaterialController extends Controller
         abort_unless($material->file_path, 404);
         $oldPath = $material->file_path;
         $oldThumbnailPath = $material->thumbnail_path;
-        $disk = $material->file_disk ?: 'bayani_uploads';
+        $disk = $material->file_disk ?: 'binaaklatan_uploads';
         $previousStatus = $material->status;
         DB::transaction(function () use ($material): void {
             $material->update(['file_path' => null, 'file_disk' => null, 'original_filename' => null, 'file_type' => null, 'file_size' => null, 'file_sha256' => null, 'thumbnail_path' => null,
@@ -379,7 +379,7 @@ class MaterialController extends Controller
 
     private function validateAttachmentBatch(Request $request): array
     {
-        $maxMb = max(1, (int) config('app.bayani_max_upload_mb', 20));
+        $maxMb = max(1, (int) config('app.binaaklatan_max_upload_mb', 20));
         $request->validate(['attachments' => ['sometimes', 'array', 'max:10'], 'attachments.*' => ['file', 'max:'.($maxMb * 1024), 'extensions:pdf,docx,pptx,xlsx,txt,jpg,jpeg,png,webp,mp4,webm,mp3,wav,ogg']]);
         $files = array_values(array_filter($request->file('attachments', [])));
         if (array_sum(array_map(fn (UploadedFile $file) => (int) $file->getSize(), $files)) > 38 * 1024 * 1024) {
@@ -411,9 +411,9 @@ class MaterialController extends Controller
     public function form(Request $request, ?Material $material = null)
     {
         if ($material) $this->authorizeMaterial($request, $material, true);
-        return view('bayani', [
+        return view('binaaklatan', [
             'page' => $material ? 'edit' : 'upload', 'itemId' => $material?->id,
-            'backend' => ['kind' => 'material-form', 'material' => $material?->load(['category:id,name','subjects:id,name','gradeLevels:id,name','attachments']), 'max_upload_mb' => max(1, (int) config('app.bayani_max_upload_mb', 20)), ...$this->references(), ...$this->educationReferences()],
+            'backend' => ['kind' => 'material-form', 'material' => $material?->load(['category:id,name','subjects:id,name','gradeLevels:id,name','attachments']), 'max_upload_mb' => max(1, (int) config('app.binaaklatan_max_upload_mb', 20)), ...$this->references(), ...$this->educationReferences()],
         ]);
     }
 
@@ -467,7 +467,7 @@ class MaterialController extends Controller
         catch (\Throwable $exception) { foreach ($newFiles as $file) Storage::disk($file['storage_disk'])->delete($file['stored_path']); throw $exception; }
         $oldPath = $stored ? $material->file_path : null;
         $oldThumbnailPath = $stored ? $material->thumbnail_path : null;
-        $oldDisk = $stored ? ($material->file_disk ?: 'bayani_uploads') : null;
+        $oldDisk = $stored ? ($material->file_disk ?: 'binaaklatan_uploads') : null;
         $wasApproved = $material->status === 'Approved';
         try {
             $importantChange = $this->materialDetailsChanged($material, $values, $subjects, $grades);
@@ -505,7 +505,7 @@ class MaterialController extends Controller
             throw $exception;
         }
         if ($oldPath && !Material::withTrashed()->where('file_disk', $oldDisk)->where('file_path', $oldPath)->exists() && $this->isSafeStoredPath($oldPath)) Storage::disk($oldDisk)->delete($oldPath);
-        if ($stored) $this->deleteUnreferencedThumbnail($oldThumbnailPath, $oldDisk ?: 'bayani_uploads');
+        if ($stored) $this->deleteUnreferencedThumbnail($oldThumbnailPath, $oldDisk ?: 'binaaklatan_uploads');
         if ($isAdmin) {
             ActivityLog::create(['user_id' => $request->user()->id, 'action' => 'material.metadata_updated', 'subject_type' => Material::class, 'subject_id' => $material->id, 'details' => ['previous_status' => $wasApproved ? 'Approved' : null, 'new_status' => $material->fresh()->status, 're_review_required' => $wasApproved && ($stored || $importantChange)]]);
             if ($wasApproved && ($stored || $newFiles || $importantChange)) $material->contributor->notify(new MaterialWorkflowNotification('resubmitted', $material->id, $material->title));
@@ -574,7 +574,7 @@ class MaterialController extends Controller
         if ($request->user()->role !== 'admin') $query->where('contributor_id', $request->user()->id);
         $materials = $query->latest('deleted_at')->paginate(15)->withQueryString();
 
-        return view('bayani', ['page' => 'archived-materials', 'backend' => [
+        return view('binaaklatan', ['page' => 'archived-materials', 'backend' => [
             'kind' => 'records', 'materials' => $materials,
             'archived_count' => $materials->total(), 'can_permanently_delete' => $request->user()->role === 'admin',
         ]]);
@@ -588,7 +588,7 @@ class MaterialController extends Controller
         $material->makeHidden(['file_path', 'file_disk', 'file_sha256', 'thumbnail_path']);
         $material->attachments->each(fn (MaterialAttachment $attachment) => $attachment->makeHidden(['stored_path', 'storage_disk', 'sha256', 'thumbnail_path']));
 
-        return view('bayani', ['page' => 'archived-detail', 'itemId' => $material->id, 'backend' => ['kind' => 'archived-material', 'material' => $material]]);
+        return view('binaaklatan', ['page' => 'archived-detail', 'itemId' => $material->id, 'backend' => ['kind' => 'archived-material', 'material' => $material]]);
     }
 
     public function restoreArchived(Request $request, string $id): RedirectResponse
@@ -633,7 +633,7 @@ class MaterialController extends Controller
         foreach ($candidates as [$disk, $path, $kind]) {
             $safePath = $kind === 'material' ? $this->isSafeStoredPath((string) $path)
                 : (str_starts_with((string) $path, 'thumbnails/') && (string) $path === 'thumbnails/'.basename((string) $path) && !str_contains((string) $path, '..'));
-            if ($disk !== 'bayani_uploads' || !$safePath) { $deferredCount++; continue; }
+            if ($disk !== 'binaaklatan_uploads' || !$safePath) { $deferredCount++; continue; }
             if (DB::table('materials')->where('id', '<>', $materialId)->where('file_disk', $disk)->where(fn ($q) => $q->where('file_path', $path)->orWhere('thumbnail_path', $path))->exists()
                 || DB::table('material_attachments')->where('material_id', '<>', $materialId)->where('storage_disk', $disk)->where(fn ($q) => $q->where('stored_path', $path)->orWhere('thumbnail_path', $path))->exists()) continue;
             $safeToDelete[$disk.'|'.$path] = [$disk, $path];
@@ -681,7 +681,7 @@ class MaterialController extends Controller
             default => $query->orderByDesc('updated_at')->orderByDesc('id'),
         };
         $items = $view === 'contributor-dashboard' || $view === 'admin-dashboard' ? $query->latest()->limit(6)->get() : $query->latest()->paginate(15)->withQueryString();
-        return view('bayani', ['page' => $view, 'backend' => ['kind' => 'records', 'materials' => $items, ...$this->references(), ...$this->educationReferences(), 'contributors' => User::whereHas('materials')->orderBy('name')->get(['id','name']), 'catalog_stats'=>['subjects'=>Subject::where('status','active')->count(),'curricula'=>Curriculum::where('status','active')->count()], 'stats' => [
+        return view('binaaklatan', ['page' => $view, 'backend' => ['kind' => 'records', 'materials' => $items, ...$this->references(), ...$this->educationReferences(), 'contributors' => User::whereHas('materials')->orderBy('name')->get(['id','name']), 'catalog_stats'=>['subjects'=>Subject::where('status','active')->count(),'curricula'=>Curriculum::where('status','active')->count()], 'stats' => [
             'total' => Material::when($request->user()->role !== 'admin', fn ($q) => $q->where('contributor_id', $request->user()->id))->count(),
             'pending' => Material::where('status', 'Pending')->when($request->user()->role !== 'admin', fn ($q) => $q->where('contributor_id', $request->user()->id))->count(),
             'approved' => Material::where('status', 'Approved')->when($request->user()->role !== 'admin', fn ($q) => $q->where('contributor_id', $request->user()->id))->count(),
@@ -693,7 +693,7 @@ class MaterialController extends Controller
     {
         abort_unless($material->contributor_id === $request->user()->id, 403);
         $material->load(['category:id,name', 'contributor:id,name', 'reviews.reviewer:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name','attachments']);
-        return view('bayani', ['page' => 'submission-detail', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material, 'contributor_view' => true, 'auto_review_history' => $autoReview->history($material)]]);
+        return view('binaaklatan', ['page' => 'submission-detail', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material, 'contributor_view' => true, 'auto_review_history' => $autoReview->history($material)]]);
     }
 
     public function notifications(Request $request)
@@ -703,18 +703,18 @@ class MaterialController extends Controller
         $existingIds = $materialIds->isEmpty() ? collect() : Material::whereIn('id', $materialIds)->pluck('id')->map(fn ($id) => (int) $id);
         $unavailableIds = $materialIds->diff($existingIds)->values();
 
-        return view('bayani', ['page' => 'notifications', 'backend' => ['kind' => 'notifications', 'notifications' => $notifications, 'unavailable_material_ids' => $unavailableIds]]);
+        return view('binaaklatan', ['page' => 'notifications', 'backend' => ['kind' => 'notifications', 'notifications' => $notifications, 'unavailable_material_ids' => $unavailableIds]]);
     }
 
     public function adminForm(Material $material)
     {
-        return view('bayani', ['page' => 'edit', 'itemId' => $material->id, 'backend' => ['kind' => 'material-form', 'admin' => true, 'material' => $material->load(['category:id,name','subjects:id,name','gradeLevels:id,name','attachments']), 'max_upload_mb' => max(1, (int) config('app.bayani_max_upload_mb', 20)), ...$this->references(), ...$this->educationReferences()]]);
+        return view('binaaklatan', ['page' => 'edit', 'itemId' => $material->id, 'backend' => ['kind' => 'material-form', 'admin' => true, 'material' => $material->load(['category:id,name','subjects:id,name','gradeLevels:id,name','attachments']), 'max_upload_mb' => max(1, (int) config('app.binaaklatan_max_upload_mb', 20)), ...$this->references(), ...$this->educationReferences()]]);
     }
 
     public function adminReview(Material $material, AutoReviewService $autoReview)
     {
         $material->load(['category:id,name', 'contributor:id,name', 'reviews.reviewer:id,name','curriculum:id,name','materialType:id,name','subjects:id,name','gradeLevels:id,name','track:id,name','strand:id,name','attachments']);
-        return view('bayani', ['page' => 'review', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material, 'transitions' => Material::STATUS_TRANSITIONS[$material->status] ?? [], 'auto_review_history' => $autoReview->history($material)]]);
+        return view('binaaklatan', ['page' => 'review', 'itemId' => $material->id, 'backend' => ['kind' => 'material', 'material' => $material, 'transitions' => Material::STATUS_TRANSITIONS[$material->status] ?? [], 'auto_review_history' => $autoReview->history($material)]]);
     }
 
     public function reports()
@@ -722,7 +722,7 @@ class MaterialController extends Controller
         $statuses=Material::selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total','status');
         $bySubject=DB::table('material_subject')->join('materials','materials.id','=','material_subject.material_id')->join('subjects','subjects.id','=','material_subject.subject_id')->whereNull('materials.deleted_at')->select('subjects.name',DB::raw('COUNT(DISTINCT materials.id) AS total'))->groupBy('subjects.id','subjects.name')->orderByDesc('total')->limit(20)->get();
         $byGrade=DB::table('grade_level_material')->join('materials','materials.id','=','grade_level_material.material_id')->join('grade_levels','grade_levels.id','=','grade_level_material.grade_level_id')->whereNull('materials.deleted_at')->select('grade_levels.name',DB::raw('COUNT(DISTINCT materials.id) AS total'))->groupBy('grade_levels.id','grade_levels.name')->orderBy('grade_levels.sequence')->get();
-        return view('bayani',['page'=>'reports','backend'=>['kind'=>'reports','statuses'=>$statuses,'by_subject'=>$bySubject,'by_grade'=>$byGrade,'total'=>Material::count(),'curricula'=>Curriculum::whereHas('subjects')->count(),'types'=>MaterialType::where('status','active')->count()]]);
+        return view('binaaklatan',['page'=>'reports','backend'=>['kind'=>'reports','statuses'=>$statuses,'by_subject'=>$bySubject,'by_grade'=>$byGrade,'total'=>Material::count(),'curricula'=>Curriculum::whereHas('subjects')->count(),'types'=>MaterialType::where('status','active')->count()]]);
     }
 
     private function filters(Builder $query, Request $request): void
@@ -753,7 +753,7 @@ class MaterialController extends Controller
 
     private function validated(Request $request): array
     {
-        $maxMb = max(1, (int) config('app.bayani_max_upload_mb', 20));
+        $maxMb = max(1, (int) config('app.binaaklatan_max_upload_mb', 20));
         $isInstructionalMaterial = $request->input('attachment_type') === Material::TYPE_INSTRUCTIONAL_MATERIAL;
         $data=$request->validate([
             'attachment_type' => ['required', Rule::in([Material::TYPE_INSTRUCTIONAL_MATERIAL, Material::TYPE_GENERAL_HISTORICAL_ARCHIVE, Material::TYPE_CONFIDENTIAL_RECORD])],
@@ -847,15 +847,15 @@ class MaterialController extends Controller
         $filename = Str::uuid().'.'.$extension;
         $path = null;
         try {
-            $path = Storage::disk('bayani_uploads')->putFileAs('materials', $file, $filename);
+            $path = Storage::disk('binaaklatan_uploads')->putFileAs('materials', $file, $filename);
             if (!$path) throw new \RuntimeException('The uploaded file could not be stored.');
             $sha256 = hash_file('sha256', $file->getRealPath());
             if (!$sha256) throw new \RuntimeException('The uploaded file could not be fingerprinted.');
         } catch (\Throwable $exception) {
-            if ($path) Storage::disk('bayani_uploads')->delete($path);
+            if ($path) Storage::disk('binaaklatan_uploads')->delete($path);
             throw ValidationException::withMessages(['file' => 'The attachment could not be stored. Please retry.']);
         }
-        return ['file_path' => $path, 'file_disk' => 'bayani_uploads', 'original_filename' => $this->safeOriginalFilename($file->getClientOriginalName()),
+        return ['file_path' => $path, 'file_disk' => 'binaaklatan_uploads', 'original_filename' => $this->safeOriginalFilename($file->getClientOriginalName()),
             'file_type' => $mime, 'file_size' => $file->getSize(), 'file_sha256' => $sha256];
     }
 
@@ -931,7 +931,7 @@ class MaterialController extends Controller
         }
         $path = $attachment?->stored_path ?: $material->file_path;
         $diskName = $attachment?->storage_disk ?: $material->file_disk;
-        $disk = in_array($diskName, ['bayani_uploads', 'local'], true) ? ($diskName ?: 'bayani_uploads') : 'bayani_uploads';
+        $disk = in_array($diskName, ['binaaklatan_uploads', 'local'], true) ? ($diskName ?: 'binaaklatan_uploads') : 'binaaklatan_uploads';
         $storage = Storage::disk($disk);
         abort_unless($storage->exists($path), 404);
         $extension = strtolower(pathinfo($attachment?->original_filename ?: $material->original_filename ?: $path, PATHINFO_EXTENSION));
@@ -949,7 +949,7 @@ class MaterialController extends Controller
     private function thumbnailNoticeSvg(string $message): string
     {
         $text = htmlspecialchars($message, ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
-        return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="625" viewBox="0 0 1000 625"><rect width="1000" height="625" fill="#eef2f3"/><text x="54" y="100" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#17324d">Project BAYANI preview</text><text x="54" y="160" font-family="Arial,sans-serif" font-size="22" fill="#526574">'.$text.'</text></svg>';
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="625" viewBox="0 0 1000 625"><rect width="1000" height="625" fill="#eef2f3"/><text x="54" y="100" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#17324d">BinaAklatan preview</text><text x="54" y="160" font-family="Arial,sans-serif" font-size="22" fill="#526574">'.$text.'</text></svg>';
     }
 
     private function thumbnailUnavailableMessage(string $extension): string

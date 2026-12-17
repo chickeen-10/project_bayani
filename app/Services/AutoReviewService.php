@@ -105,7 +105,7 @@ class AutoReviewService
         $extractionNotes = [];
         $hasReadableText = false;
         foreach ($material->attachments as $attachment) {
-            $disk = in_array($attachment->storage_disk, ['bayani_uploads', 'local'], true) ? $attachment->storage_disk : 'bayani_uploads';
+            $disk = in_array($attachment->storage_disk, ['binaaklatan_uploads', 'local'], true) ? $attachment->storage_disk : 'binaaklatan_uploads';
             $storage = Storage::disk($disk);
             if (!$storage->exists($attachment->stored_path)) {
                 $extractionNotes[] = $attachment->original_filename.': file unavailable for text extraction.';

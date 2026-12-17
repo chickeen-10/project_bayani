@@ -34,10 +34,10 @@ Installed the missing PDF.js dependency from the interrupted installation; fixed
 
 ## Files changed
 
-- resources/js/bayani-phase12.js
-- resources/js/bayani-files.js (new file adapter/thumbnail component)
-- resources/js/bayani-pdf.js (new bounded PDF renderer)
-- resources/js/bayani-upload.js (new upload component)
+- resources/js/binaaklatan-phase12.js
+- resources/js/binaaklatan-files.js (new file adapter/thumbnail component)
+- resources/js/binaaklatan-pdf.js (new bounded PDF renderer)
+- resources/js/binaaklatan-upload.js (new upload component)
 - resources/css/phase14.css (new design overrides)
 - package.json and package-lock.json
 - tests/js/ui.test.js and tests/js/pdf.test.js

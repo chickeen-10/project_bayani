@@ -35,4 +35,4 @@ No secure authentication, shared database, permanent uploads, cross-device synch
 
 ## Files changed
 
-README.md; PHASE_1_3_AUDIT.md; resources/js/bayani-data.js; resources/js/bayani-phase12.js; resources/css/phase11.css; tests/js/store.test.js; tests/Feature/PrototypePagesTest.php; generated public/build manifest and assets.
+README.md; PHASE_1_3_AUDIT.md; resources/js/binaaklatan-data.js; resources/js/binaaklatan-phase12.js; resources/css/phase11.css; tests/js/store.test.js; tests/Feature/PrototypePagesTest.php; generated public/build manifest and assets.

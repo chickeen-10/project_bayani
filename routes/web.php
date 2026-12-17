@@ -23,9 +23,9 @@ Route::get('/sample-files/{filename}', function (string $filename): BinaryFileRe
 
 Route::get('/', [MaterialController::class, 'home'])->name('home');
 Route::get('/repository', [MaterialController::class, 'repository'])->name('repository');
-Route::view('/about', 'bayani', ['page' => 'about'])->name('about');
-Route::view('/help', 'bayani', ['page' => 'help'])->name('help');
-Route::view('/help/feedback', 'bayani', ['page' => 'feedback'])->name('help.feedback');
+Route::view('/about', 'binaaklatan', ['page' => 'about'])->name('about');
+Route::view('/help', 'binaaklatan', ['page' => 'help'])->name('help');
+Route::view('/help/feedback', 'binaaklatan', ['page' => 'feedback'])->name('help.feedback');
 Route::get('/materials/{material}', [MaterialController::class, 'show'])->whereNumber('material')->name('material');
 Route::get('/materials/{material}/preview', [MaterialController::class, 'preview'])->whereNumber('material')->name('preview');
 Route::get('/materials/{material}/thumbnail', [MaterialController::class, 'thumbnail'])->whereNumber('material')->name('materials.thumbnail');
@@ -38,19 +38,19 @@ Route::get('/materials/{material}/attachments/{attachment}/file', [MaterialContr
 Route::get('/search', [MaterialController::class, 'repository'])->name('search');
 
 Route::middleware('guest')->group(function (): void {
-    Route::view('/login', 'bayani', ['page' => 'login'])->name('login');
+    Route::view('/login', 'binaaklatan', ['page' => 'login'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login');
-    Route::view('/register', 'bayani', ['page' => 'register'])->name('register');
+    Route::view('/register', 'binaaklatan', ['page' => 'register'])->name('register');
     Route::post('/register', [RegisteredUserController::class, 'store'])->name('register.store');
 });
 Route::redirect('/demo/login', '/login')->name('login.demo');
 
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
-    Route::view('/demo/profile', 'bayani', ['page' => 'profile'])->name('profile');
+    Route::view('/demo/profile', 'binaaklatan', ['page' => 'profile'])->name('profile');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/profile/avatar', [ProfileController::class, 'avatar'])->name('profile.avatar');
-    Route::view('/demo/settings', 'bayani', ['page' => 'account-settings'])->name('account.settings');
+    Route::view('/demo/settings', 'binaaklatan', ['page' => 'account-settings'])->name('account.settings');
     Route::get('/notifications', [MaterialController::class, 'notifications'])->name('notifications');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
@@ -58,8 +58,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites');
     Route::post('/favorites/{material}', [FavoriteController::class, 'store'])->whereNumber('material')->name('favorites.store');
     Route::delete('/favorites/{material}', [FavoriteController::class, 'destroy'])->whereNumber('material')->name('favorites.destroy');
-    Route::view('/recently-viewed', 'bayani', ['page' => 'recently-viewed'])->name('recently-viewed');
-    Route::view('/download-history', 'bayani', ['page' => 'download-history'])->name('download-history');
+    Route::view('/recently-viewed', 'binaaklatan', ['page' => 'recently-viewed'])->name('recently-viewed');
+    Route::view('/download-history', 'binaaklatan', ['page' => 'download-history'])->name('download-history');
 
     Route::middleware('role:contributor')->prefix('contributor')->name('contributor.')->group(function (): void {
         Route::get('/', fn (\Illuminate\Http\Request $r) => app(MaterialController::class)->records($r, 'contributor-dashboard'))->name('dashboard');
@@ -116,9 +116,9 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/system-settings', [AutoReviewController::class, 'settings'])->name('system-settings');
         Route::post('/system-settings', [AutoReviewController::class, 'updateSettings'])->name('system-settings.update');
         Route::get('/auto-approval-logs', [AutoReviewController::class, 'logs'])->name('auto-review.logs');
-        Route::view('/users', 'bayani', ['page' => 'users'])->name('users');
-        Route::get('/users/{id}', fn ($id) => view('bayani', ['page' => 'user-detail', 'itemId' => $id]))->name('user-detail');
-        Route::view('/activity', 'bayani', ['page' => 'activity'])->name('activity');
-        Route::view('/data-cleanup', 'bayani', ['page' => 'data-cleanup'])->name('data-cleanup');
+        Route::view('/users', 'binaaklatan', ['page' => 'users'])->name('users');
+        Route::get('/users/{id}', fn ($id) => view('binaaklatan', ['page' => 'user-detail', 'itemId' => $id]))->name('user-detail');
+        Route::view('/activity', 'binaaklatan', ['page' => 'activity'])->name('activity');
+        Route::view('/data-cleanup', 'binaaklatan', ['page' => 'data-cleanup'])->name('data-cleanup');
     });
 });

@@ -68,7 +68,7 @@ class ProfileController extends Controller
             }
             rewind($stream);
             try {
-                if (!Storage::disk('bayani_uploads')->put($path, $stream)) {
+                if (!Storage::disk('binaaklatan_uploads')->put($path, $stream)) {
                     throw new \RuntimeException('The profile image could not be written.');
                 }
             } catch (\Throwable $exception) {
@@ -94,7 +94,7 @@ class ProfileController extends Controller
         $path = $request->user()->profile_image;
         abort_unless(is_string($path) && str_starts_with($path, 'profile-images/') && !str_contains($path, '..'), 404);
 
-        $privateDisk = Storage::disk('bayani_uploads');
+        $privateDisk = Storage::disk('binaaklatan_uploads');
         $disk = $privateDisk->exists($path) ? $privateDisk : Storage::disk('public');
         abort_unless($disk->exists($path), 404);
         $mime = $disk->mimeType($path);

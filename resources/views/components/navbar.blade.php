@@ -1,19 +1,19 @@
 <nav class="navbar navbar-expand-lg topbar sticky-top" aria-label="Main navigation">
   <div class="container py-1">
-    <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('home') }}" aria-label="Project BAYANI home">
-      <span class="brand-mark">B</span><span><span class="brand-name d-block">Project BAYANI</span><span class="brand-sub">Educational Resource Repository</span></span>
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('home') }}" aria-label="BinaAklatan home">
+      <span class="brand-mark">B</span><span><span class="brand-name d-block">BinaAklatan</span><span class="brand-sub">Educational Resource Repository</span></span>
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle main navigation"><span class="navbar-toggler-icon"></span></button>
     <div class="collapse navbar-collapse" id="mainNav">
       <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
-        <li class="nav-item"><a class="nav-link bayani-primary-link {{ request()->routeIs('home') ? 'active' : '' }}" @if(request()->routeIs('home')) aria-current="page" @endif href="{{ route('home') }}">Home</a></li>
-        <li class="nav-item"><a class="nav-link bayani-primary-link {{ request()->routeIs('repository', 'search', 'material', 'preview', 'materials.*', 'materials.attachments.*') ? 'active' : '' }}" @if(request()->routeIs('repository', 'search', 'material', 'preview', 'materials.*', 'materials.attachments.*')) aria-current="page" @endif href="{{ route('repository') }}">Repository</a></li>
+        <li class="nav-item"><a class="nav-link binaaklatan-primary-link {{ request()->routeIs('home') ? 'active' : '' }}" @if(request()->routeIs('home')) aria-current="page" @endif href="{{ route('home') }}">Home</a></li>
+        <li class="nav-item"><a class="nav-link binaaklatan-primary-link {{ request()->routeIs('repository', 'search', 'material', 'preview', 'materials.*', 'materials.attachments.*') ? 'active' : '' }}" @if(request()->routeIs('repository', 'search', 'material', 'preview', 'materials.*', 'materials.attachments.*')) aria-current="page" @endif href="{{ route('repository') }}">Repository</a></li>
         @auth
           @if(auth()->user()->role === 'admin')
-            <li class="nav-item"><a class="nav-link bayani-primary-link {{ request()->routeIs('admin.*') ? 'active' : '' }}" @if(request()->routeIs('admin.*')) aria-current="page" @endif href="{{ route('admin.dashboard') }}">Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link binaaklatan-primary-link {{ request()->routeIs('admin.*') ? 'active' : '' }}" @if(request()->routeIs('admin.*')) aria-current="page" @endif href="{{ route('admin.dashboard') }}">Dashboard</a></li>
           @else
-            <li class="nav-item"><a class="nav-link bayani-primary-link {{ request()->routeIs('contributor.*') ? 'active' : '' }}" @if(request()->routeIs('contributor.*')) aria-current="page" @endif href="{{ route('contributor.dashboard') }}">Dashboard</a></li>
-            <li class="nav-item"><a class="nav-link bayani-primary-link upload-nav-link {{ request()->routeIs('contributor.upload', 'contributor.submissions.store') ? 'active' : '' }}" @if(request()->routeIs('contributor.upload')) aria-current="page" @endif href="{{ route('contributor.upload') }}">Upload Material</a></li>
+            <li class="nav-item"><a class="nav-link binaaklatan-primary-link {{ request()->routeIs('contributor.*') ? 'active' : '' }}" @if(request()->routeIs('contributor.*')) aria-current="page" @endif href="{{ route('contributor.dashboard') }}">Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link binaaklatan-primary-link upload-nav-link {{ request()->routeIs('contributor.upload', 'contributor.submissions.store') ? 'active' : '' }}" @if(request()->routeIs('contributor.upload')) aria-current="page" @endif href="{{ route('contributor.upload') }}">Upload Material</a></li>
           @endif
           @php($headerUnread = auth()->user()->unreadNotifications()->count())
           @php($headerNotifications = auth()->user()->notifications()->latest()->limit(4)->get())

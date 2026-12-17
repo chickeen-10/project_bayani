@@ -13,7 +13,7 @@ class AutoReviewController extends Controller
 {
     public function settings(AutoReviewService $autoReview)
     {
-        return view('bayani', [
+        return view('binaaklatan', [
             'page' => 'system-settings',
             'backend' => ['kind' => 'auto-review-settings', 'settings' => $autoReview->settings()],
         ]);
@@ -105,7 +105,7 @@ class AutoReviewController extends Controller
             ];
         }));
 
-        return view('bayani', [
+        return view('binaaklatan', [
             'page' => 'auto-approval-logs',
             'backend' => ['kind' => 'auto-review-logs', 'logs' => $logs, 'outcomes' => $outcomes],
         ]);

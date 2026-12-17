@@ -119,7 +119,7 @@ class DatabaseDrivenRepositoryTest extends TestCase
         $material = Material::create(['title' => 'Database visible card', 'description' => 'A live database record', 'contributor_id' => $contributor->id, 'category_id' => $category->id, 'status' => 'Approved', 'published_at' => now()]);
         $this->get('/repository')->assertOk()->assertSee('Database visible card')->assertSee('Real Contributor')->assertSee('data-page="repository"', false);
         $this->get('/materials/'.$material->id)->assertOk()->assertSee('"kind":"material"', false)->assertSee('A live database record');
-        $this->assertStringContainsString("backend.kind === \"repository\"", file_get_contents(resource_path('js/bayani-phase12.js')));
+        $this->assertStringContainsString("backend.kind === \"repository\"", file_get_contents(resource_path('js/binaaklatan-phase12.js')));
     }
 
     public function test_search_matches_related_education_and_contributor_metadata(): void

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createCanvas, DOMMatrix, ImageData, Path2D, loadImage } from '@napi-rs/canvas';
-import { renderPdfCover } from '../../resources/js/bayani-pdf.js';
+import { renderPdfCover } from '../../resources/js/binaaklatan-pdf.js';
 
 Object.assign(globalThis, { DOMMatrix, ImageData, Path2D });
 const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');

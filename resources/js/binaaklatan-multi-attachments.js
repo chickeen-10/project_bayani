@@ -23,7 +23,7 @@ export function enhanceMultiAttachmentForm(form, material = {}, admin = false, m
     error.id = 'attachment-error';
     error.className = 'text-danger small';
     error.setAttribute('role', 'alert');
-    const fieldErrors = doc.defaultView?.BayaniFieldErrors || {};
+    const fieldErrors = doc.defaultView?.BinaAklatanFieldErrors || {};
     error.textContent = [...(fieldErrors.attachments || []), ...(fieldErrors.file || [])].join(' ');
     const help = form.querySelector('#attachment-help');
     input.name = 'attachments[]';

@@ -16,7 +16,7 @@ class FavoriteController extends Controller
             ->orderByPivot('created_at', 'desc')->paginate(9)->withQueryString();
         $materials->getCollection()->each(fn (Material $material) => $material->setAttribute('is_favorited', true));
 
-        return view('bayani', ['page' => 'favorites', 'backend' => ['kind' => 'favorites', 'materials' => $materials]]);
+        return view('binaaklatan', ['page' => 'favorites', 'backend' => ['kind' => 'favorites', 'materials' => $materials]]);
     }
 
     public function store(Request $request, Material $material): RedirectResponse

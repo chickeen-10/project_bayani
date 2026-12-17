@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class GrantAdministratorRole extends Command
 {
-    protected $signature = 'bayani:grant-admin {email : Email of an existing account}';
+    protected $signature = 'binaaklatan:grant-admin {email : Email of an existing account}';
 
     protected $description = 'Grant administrator access to an existing account after operator confirmation';
 

@@ -140,12 +140,12 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create(['email' => 'candidate@example.test', 'role' => 'contributor']);
 
-        $this->artisan('bayani:grant-admin', ['email' => $user->email])
+        $this->artisan('binaaklatan:grant-admin', ['email' => $user->email])
             ->expectsConfirmation("Grant administrator access to {$user->email}?", 'no')
             ->assertExitCode(0);
         $this->assertSame('contributor', $user->fresh()->role);
 
-        $this->artisan('bayani:grant-admin', ['email' => $user->email])
+        $this->artisan('binaaklatan:grant-admin', ['email' => $user->email])
             ->expectsConfirmation("Grant administrator access to {$user->email}?", 'yes')
             ->expectsOutput('Administrator access granted.')
             ->assertExitCode(0);
@@ -158,22 +158,22 @@ class AuthenticationTest extends TestCase
         $user = User::factory()->create(['role' => 'contributor']);
         $this->actingAs($user)->get('/contributor')
             ->assertOk()
-            ->assertSee("const themeKey = 'bayani.theme'", false)
-            ->assertSee('window.BayaniAuth', false);
+            ->assertSee("const themeKey = 'binaaklatan.theme'", false)
+            ->assertSee('window.BinaAklatanAuth', false);
     }
 
     public function test_profile_accepts_supported_images_and_stores_optimized_private_derivatives(): void
     {
         Storage::fake('public');
-        Storage::fake('bayani_uploads');
+        Storage::fake('binaaklatan_uploads');
         $user = User::factory()->create(['role' => 'contributor']);
         foreach (['png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp'] as $extension => $mime) {
             $file = UploadedFile::fake()->image("profile.{$extension}")->size(100);
             $this->actingAs($user)->put('/profile', ['name' => $user->name, 'email' => $user->email, 'profile_image' => $file])->assertRedirect();
             $path = $user->fresh()->profile_image;
             $this->assertStringStartsWith('profile-images/', $path);
-            Storage::disk('bayani_uploads')->assertExists($path);
-            $this->assertSame($mime, Storage::disk('bayani_uploads')->mimeType($path));
+            Storage::disk('binaaklatan_uploads')->assertExists($path);
+            $this->assertSame($mime, Storage::disk('binaaklatan_uploads')->mimeType($path));
             $this->get(route('profile.avatar'))->assertOk()->assertHeader('Content-Type', $mime)->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Cache-Control', 'immutable, max-age=31536000, private');
             $this->get('/contributor')->assertOk()->assertSee('/profile/avatar?v=', false)->assertDontSee('storage/profile-images/', false);
         }
@@ -181,11 +181,11 @@ class AuthenticationTest extends TestCase
 
     public function test_profile_avatar_requires_authentication_and_only_serves_current_users_image(): void
     {
-        Storage::fake('bayani_uploads');
+        Storage::fake('binaaklatan_uploads');
         $owner = User::factory()->create(['profile_image' => 'profile-images/owner.png']);
         $other = User::factory()->create(['profile_image' => 'profile-images/other.png']);
-        Storage::disk('bayani_uploads')->put($owner->profile_image, 'owner-avatar-bytes');
-        Storage::disk('bayani_uploads')->put($other->profile_image, 'other-avatar-bytes');
+        Storage::disk('binaaklatan_uploads')->put($owner->profile_image, 'owner-avatar-bytes');
+        Storage::disk('binaaklatan_uploads')->put($other->profile_image, 'other-avatar-bytes');
 
         $this->get(route('profile.avatar'))->assertRedirect('/login');
         $ownerResponse = $this->actingAs($owner)->get(route('profile.avatar'));
@@ -199,12 +199,12 @@ class AuthenticationTest extends TestCase
     public function test_legacy_public_profile_image_is_copied_to_private_storage_without_deleting_original(): void
     {
         Storage::fake('public');
-        Storage::fake('bayani_uploads');
+        Storage::fake('binaaklatan_uploads');
         $user = User::factory()->create(['role' => 'contributor', 'profile_image' => 'profile-images/legacy.png']);
         Storage::disk('public')->put($user->profile_image, UploadedFile::fake()->image('legacy.png')->getContent());
 
         $this->actingAs($user)->get(route('profile.avatar'))->assertOk();
-        Storage::disk('bayani_uploads')->assertExists($user->profile_image);
+        Storage::disk('binaaklatan_uploads')->assertExists($user->profile_image);
         Storage::disk('public')->assertExists($user->profile_image);
     }
 

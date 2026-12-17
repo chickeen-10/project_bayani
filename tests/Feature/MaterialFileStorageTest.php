@@ -17,7 +17,7 @@ class MaterialFileStorageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('bayani_uploads');
+        Storage::fake('binaaklatan_uploads');
     }
 
     private function png(string $name = 'lesson.png'): UploadedFile
@@ -105,7 +105,7 @@ class MaterialFileStorageTest extends TestCase
         $this->actingAs($admin)->get(route('admin.review', $material))->assertOk()->assertSee('Confidential archive record');
         $this->actingAs($admin)->get(route('material', $material))->assertOk();
         $this->actingAs($admin)->get(route('materials.file', $material))->assertOk();
-        $this->assertSame('private file bytes', Storage::disk('bayani_uploads')->get($material->file_path));
+        $this->assertSame('private file bytes', Storage::disk('binaaklatan_uploads')->get($material->file_path));
     }
 
     public function test_general_historical_archive_skips_education_metadata_and_is_public_after_approval(): void
@@ -144,10 +144,10 @@ class MaterialFileStorageTest extends TestCase
         $material = Material::where('title', 'Uploaded lesson')->firstOrFail();
         $this->assertSame($owner->id, $material->contributor_id);
         $this->assertSame('Pending', $material->status);
-        $this->assertSame('bayani_uploads', $material->file_disk);
+        $this->assertSame('binaaklatan_uploads', $material->file_disk);
         $this->assertSame('lesson.png', $material->original_filename);
         $this->assertSame(64, strlen($material->file_sha256));
-        Storage::disk('bayani_uploads')->assertExists($material->file_path);
+        Storage::disk('binaaklatan_uploads')->assertExists($material->file_path);
         auth()->logout();
         $this->get(route('materials.file', $material))->assertNotFound();
         $this->actingAs($other)->get(route('materials.file', $material))->assertNotFound();
@@ -167,7 +167,7 @@ class MaterialFileStorageTest extends TestCase
         auth()->logout();
         $this->get(route('materials.file', $material))->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->get(route('preview', $material))->assertOk()->assertHeader('Content-Disposition');
-        Storage::disk('bayani_uploads')->delete($material->file_path);
+        Storage::disk('binaaklatan_uploads')->delete($material->file_path);
         $this->get(route('materials.file', $material))->assertNotFound();
     }
 
@@ -213,10 +213,10 @@ class MaterialFileStorageTest extends TestCase
     {
         $owner = User::factory()->create(['role' => 'contributor']);
         $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'), $this->payload(UploadedFile::fake()->createWithContent('script.php', '<?php echo 1;')))->assertSessionHasErrors('file');
-        config(['app.bayani_max_upload_mb' => 1]);
+        config(['app.binaaklatan_max_upload_mb' => 1]);
         $this->from('/contributor/upload')->post(route('contributor.submissions.store'), $this->payload(UploadedFile::fake()->image('large.png', 100, 100)->size(2048)))->assertSessionHasErrors('file');
         $this->assertDatabaseCount('materials', 0);
-        $this->assertSame([], Storage::disk('bayani_uploads')->allFiles());
+        $this->assertSame([], Storage::disk('binaaklatan_uploads')->allFiles());
     }
 
     public function test_office_files_require_a_well_formed_open_xml_archive(): void
@@ -225,7 +225,7 @@ class MaterialFileStorageTest extends TestCase
         $badOfficeFile = UploadedFile::fake()->createWithContent('bad.docx', 'This is not an Office archive.');
         $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'), $this->payload($badOfficeFile))->assertSessionHasErrors('file');
 
-        $archivePath = tempnam(sys_get_temp_dir(), 'bayani-docx-');
+        $archivePath = tempnam(sys_get_temp_dir(), 'binaaklatan-docx-');
         $archive = new \ZipArchive();
         $archive->open($archivePath, \ZipArchive::OVERWRITE);
         $archive->addFromString('[Content_Types].xml', '<Types/>');
@@ -243,8 +243,8 @@ class MaterialFileStorageTest extends TestCase
     public function test_valid_office_archive_with_generic_mime_is_accepted_but_invalid_archive_is_rejected(): void
     {
         $owner = User::factory()->create(['role' => 'contributor']);
-        $archivePath = tempnam(sys_get_temp_dir(), 'bayani-pptx-');
-        $invalidArchivePath = tempnam(sys_get_temp_dir(), 'bayani-invalid-pptx-');
+        $archivePath = tempnam(sys_get_temp_dir(), 'binaaklatan-pptx-');
+        $invalidArchivePath = tempnam(sys_get_temp_dir(), 'binaaklatan-invalid-pptx-');
         $archive = new \ZipArchive();
         $archive->open($archivePath, \ZipArchive::OVERWRITE);
         $archive->addFromString('[Content_Types].xml', '<Types/>');
@@ -288,7 +288,7 @@ class MaterialFileStorageTest extends TestCase
     public function test_storage_failure_returns_a_validation_error_without_saving_a_material(): void
     {
         $owner = User::factory()->create(['role' => 'contributor']);
-        Storage::shouldReceive('disk')->with('bayani_uploads')->andThrow(new \RuntimeException('disk unavailable'));
+        Storage::shouldReceive('disk')->with('binaaklatan_uploads')->andThrow(new \RuntimeException('disk unavailable'));
         $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'), $this->payload($this->png()))->assertSessionHasErrors('file');
         $this->assertDatabaseCount('materials', 0);
     }
@@ -306,8 +306,8 @@ class MaterialFileStorageTest extends TestCase
         $material->refresh();
         $this->assertSame('replacement.png', $material->original_filename);
         $this->assertNotSame($oldPath, $material->file_path);
-        Storage::disk('bayani_uploads')->assertMissing($oldPath);
-        Storage::disk('bayani_uploads')->assertExists($material->file_path);
+        Storage::disk('binaaklatan_uploads')->assertMissing($oldPath);
+        Storage::disk('binaaklatan_uploads')->assertExists($material->file_path);
         $this->actingAs($owner)->delete(route('contributor.file.remove', $material))->assertForbidden();
         $material->update(['status' => 'Revision Requested']);
         $this->actingAs($owner)->delete(route('contributor.file.remove', $material))->assertRedirect();
@@ -315,7 +315,7 @@ class MaterialFileStorageTest extends TestCase
         $this->assertNull($material->file_path);
         $this->assertNull($material->original_filename);
         $this->assertDatabaseCount('material_attachments',0);
-        $this->assertSame([], Storage::disk('bayani_uploads')->allFiles());
+        $this->assertSame([], Storage::disk('binaaklatan_uploads')->allFiles());
     }
 
     public function test_replacing_an_approved_attachment_returns_it_to_pending_review(): void
@@ -390,7 +390,7 @@ class MaterialFileStorageTest extends TestCase
         $this->assertNotNull($material->submitted_at);
         $this->assertSame([$subjectId], $material->subjects()->pluck('subjects.id')->all());
         $this->assertSame([$gradeId], $material->gradeLevels()->pluck('grade_levels.id')->all());
-        Storage::disk('bayani_uploads')->assertExists($material->file_path);
+        Storage::disk('binaaklatan_uploads')->assertExists($material->file_path);
     }
 
     public function test_subject_mapping_can_restrict_an_shs_subject_to_its_verified_strand(): void
@@ -419,7 +419,7 @@ class MaterialFileStorageTest extends TestCase
         $this->assertSame(1,$material->attachments->where('is_primary',true)->count());
         $this->assertSame($material->attachments->first()->stored_path,$material->file_path);
         foreach ($material->attachments as $attachment) {
-            Storage::disk('bayani_uploads')->assertExists($attachment->stored_path);
+            Storage::disk('binaaklatan_uploads')->assertExists($attachment->stored_path);
             $this->actingAs($other)->get(route('materials.attachments.file',[$material,$attachment]))->assertNotFound();
             $this->actingAs($owner)->get(route('materials.attachments.file',[$material,$attachment]))->assertOk()->assertHeader('Content-Disposition','attachment; filename="'.$attachment->original_filename.'"');
             $this->actingAs($owner)->get(route('materials.attachments.preview',[$material,$attachment]))->assertOk()->assertHeader('Content-Type','image/png')->assertHeader('Content-Disposition','inline; filename="'.$attachment->original_filename.'"');
@@ -448,7 +448,7 @@ class MaterialFileStorageTest extends TestCase
             'attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>$material->title,'description'=>$material->description,'intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[$this->png('second.png')],
         ])->assertRedirect(route('contributor.submissions'));
         $this->assertSame(2,$material->attachments()->count());
-        Storage::disk('bayani_uploads')->assertExists($first->stored_path);
+        Storage::disk('binaaklatan_uploads')->assertExists($first->stored_path);
         $second = $material->attachments()->where('original_filename','second.png')->firstOrFail();
         \DB::table('materials')->where('id',$material->id)->update(['status'=>'Revision Requested']);
         $this->assertSame('Revision Requested',$material->fresh()->status);
@@ -459,8 +459,8 @@ class MaterialFileStorageTest extends TestCase
         $this->assertSame($second->stored_path,$material->file_path);
         $this->actingAs($owner)->delete(route('contributor.attachments.remove',[$material,$first]))->assertRedirect();
         $this->assertDatabaseMissing('material_attachments',['id'=>$first->id]);
-        Storage::disk('bayani_uploads')->assertMissing($first->stored_path);
-        Storage::disk('bayani_uploads')->assertExists($second->stored_path);
+        Storage::disk('binaaklatan_uploads')->assertMissing($first->stored_path);
+        Storage::disk('binaaklatan_uploads')->assertExists($second->stored_path);
     }
 
     public function test_contributor_can_remove_primary_attachment_from_an_auto_rejected_submission(): void
@@ -490,24 +490,24 @@ class MaterialFileStorageTest extends TestCase
             'status' => 'Rejected',
             'file_path' => null,
         ]);
-        Storage::disk('bayani_uploads')->assertMissing($attachment->stored_path);
+        Storage::disk('binaaklatan_uploads')->assertMissing($attachment->stored_path);
     }
 
     public function test_multiple_file_validation_is_per_file_and_rejects_oversized_combined_payload(): void
     {
         $owner = User::factory()->create(['role'=>'contributor']);
-        config(['app.bayani_max_upload_mb'=>1]);
+        config(['app.binaaklatan_max_upload_mb'=>1]);
         $payload=['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Batch','description'=>'Batch validation','intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[
             UploadedFile::fake()->image('valid.png',20,20), UploadedFile::fake()->createWithContent('unsafe.php','<?php echo 1;'),
         ]];
         $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'),$payload)->assertSessionHasErrors('attachments.1');
-        config(['app.bayani_max_upload_mb'=>60]);
+        config(['app.binaaklatan_max_upload_mb'=>60]);
         $oversized=['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Batch','description'=>'Batch validation','intent'=>'submit','grade_levels'=>[\DB::table('grade_levels')->where('code','G2')->value('id')],'subjects'=>[\DB::table('subjects')->where('name','Mathematics')->value('id')],'attachments'=>[
             UploadedFile::fake()->image('one.png',20,20)->size(45000), UploadedFile::fake()->image('two.png',20,20)->size(45000),
         ]];
         $this->actingAs($owner)->from('/contributor/upload')->post(route('contributor.submissions.store'),$oversized)->assertSessionHasErrors('attachments');
         $this->assertDatabaseCount('materials',0);
         $this->assertDatabaseCount('material_attachments',0);
-        $this->assertSame([],Storage::disk('bayani_uploads')->allFiles());
+        $this->assertSame([],Storage::disk('binaaklatan_uploads')->allFiles());
     }
 }

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { fileUrl, fileLabel, validateFile, thumbnailMarkup } from '../../resources/js/bayani-files.js';
-import { enhanceDatabasePreviews, renderFilePreview } from '../../resources/js/bayani-file-preview.js';
-import { enhanceMultiAttachmentForm } from '../../resources/js/bayani-multi-attachments.js';
+import { fileUrl, fileLabel, validateFile, thumbnailMarkup } from '../../resources/js/binaaklatan-files.js';
+import { enhanceDatabasePreviews, renderFilePreview } from '../../resources/js/binaaklatan-file-preview.js';
+import { enhanceMultiAttachmentForm } from '../../resources/js/binaaklatan-multi-attachments.js';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const fixture = { id: 'BY-QA', title: 'Community archive', description: 'A contributor-created source record.', category: 'Archives', author: 'Demo Contributor', ownerId: 'demo-contributor', date: '2026-10-27', status: 'Approved', fileType: 'PDF', fileName: 'archive.pdf' };
@@ -13,22 +13,22 @@ function app(page, role = 'visitor', materials = [fixture], itemId = '', files =
     const errors = [];
     const vc = new VirtualConsole();
     vc.on('jsdomError', e => { if (!e.message.includes('navigation')) errors.push(e); });
-    const dom = new JSDOM(`<head><title>Project BAYANI</title><meta name="description"></head><body data-page="${page}" data-item-id="${itemId}"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">Project BAYANI</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body>`, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
+    const dom = new JSDOM(`<head><title>BinaAklatan</title><meta name="description"></head><body data-page="${page}" data-item-id="${itemId}"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">BinaAklatan</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body>`, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
     const w = dom.window;
-    for (const [token, source] of Object.entries(files)) w.sessionStorage.setItem(`bayani.file.${token}`, source);
+    for (const [token, source] of Object.entries(files)) w.sessionStorage.setItem(`binaaklatan.file.${token}`, source);
     w.HTMLImageElement.prototype.decode = async function () { await loadImage(this.src); };
-    w.localStorage.setItem('bayani.role', role);
+    w.localStorage.setItem('binaaklatan.role', role);
     w.enhanceDatabasePreviews = enhanceDatabasePreviews;
     w.renderFilePreview = renderFilePreview;
-    w.localStorage.setItem('bayani.demo.v1', JSON.stringify({ materials, categories: ['Archives'], accountPreferences: preferences, systemSettings }));
-    if (directTheme !== undefined) w.localStorage.setItem('bayani.theme', directTheme);
+    w.localStorage.setItem('binaaklatan.demo.v1', JSON.stringify({ materials, categories: ['Archives'], accountPreferences: preferences, systemSettings }));
+    if (directTheme !== undefined) w.localStorage.setItem('binaaklatan.theme', directTheme);
     w.eval(read('node_modules/bootstrap/dist/js/bootstrap.bundle.js'));
     w.eval(read('resources/views/components/theme-init.blade.php').replace(/^\s*<script>\s*|\s*<\/script>\s*$/g, ''));
-    w.eval(read('resources/js/bayani-data.js'));
-    w.eval(read('resources/js/bayani-pdf.js').replace(/export /g, '') + '\n' + read('resources/js/bayani-files.js').replace(/^import .*;$/gm, '').replace(/export /g, '') + '\n' +
-        read('resources/js/bayani-upload.js').replace(/^import .*;$/gm, '').replace(/export /g, '') + '\n' +
-        'const {Modal,Toast}=bootstrap;\n' + read('resources/js/bayani-phase12.js').replace(/^import .*;$/gm, ''));
-    return { dom, w, doc: w.document, store: w.BayaniStore, errors };
+    w.eval(read('resources/js/binaaklatan-data.js'));
+    w.eval(read('resources/js/binaaklatan-pdf.js').replace(/export /g, '') + '\n' + read('resources/js/binaaklatan-files.js').replace(/^import .*;$/gm, '').replace(/export /g, '') + '\n' +
+        read('resources/js/binaaklatan-upload.js').replace(/^import .*;$/gm, '').replace(/export /g, '') + '\n' +
+        'const {Modal,Toast}=bootstrap;\n' + read('resources/js/binaaklatan-phase12.js').replace(/^import .*;$/gm, ''));
+    return { dom, w, doc: w.document, store: w.BinaAklatanStore, errors };
 }
 
 test('file adapter handles expiration, blocked storage, labels and validation', () => {
@@ -197,18 +197,18 @@ test('appearance changes immediately, cancel restores saved choice, and save per
     dark.dispatchEvent(new settings.w.Event('change', { bubbles: true }));
     assert.equal(settings.doc.documentElement.dataset.theme, 'dark');
     assert.equal(settings.doc.documentElement.dataset.bsTheme, 'dark');
-    assert.equal(settings.w.localStorage.getItem('bayani.theme'), 'dark');
+    assert.equal(settings.w.localStorage.getItem('binaaklatan.theme'), 'dark');
     settings.doc.querySelector('#cancel-account-settings').click();
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(settings.doc.documentElement.dataset.theme, 'light');
-    assert.equal(settings.w.localStorage.getItem('bayani.theme'), 'light');
+    assert.equal(settings.w.localStorage.getItem('binaaklatan.theme'), 'light');
     dark.checked = true;
     dark.dispatchEvent(new settings.w.Event('change', { bubbles: true }));
     settings.doc.querySelector('#account-settings-form').dispatchEvent(new settings.w.Event('submit', { bubbles: true, cancelable: true }));
     assert.equal(settings.store.preferences().theme, 'dark');
-    const saved = JSON.parse(settings.w.localStorage.getItem('bayani.demo.v1'));
+    const saved = JSON.parse(settings.w.localStorage.getItem('binaaklatan.demo.v1'));
     assert.equal(saved.accountPreferences.theme, 'dark');
-    assert.equal(settings.w.localStorage.getItem('bayani.theme'), 'dark');
+    assert.equal(settings.w.localStorage.getItem('binaaklatan.theme'), 'dark');
     settings.dom.window.close();
     const refreshed = app('repository', 'visitor', [fixture], '', {}, saved.accountPreferences, {}, 'dark');
     assert.equal(refreshed.doc.documentElement.dataset.theme, 'dark');
@@ -221,7 +221,7 @@ test('appearance choice persists across route loads and remains selected in sett
     const dark = settings.doc.querySelector('[name="theme"][value="dark"]');
     dark.checked = true;
     dark.dispatchEvent(new settings.w.Event('change', { bubbles: true }));
-    assert.equal(settings.w.localStorage.getItem('bayani.theme'), 'dark');
+    assert.equal(settings.w.localStorage.getItem('binaaklatan.theme'), 'dark');
     settings.dom.window.close();
 
     for (const [page, role, marker] of [['home', 'visitor', '.hero'], ['repository', 'visitor', '.material-card'], ['contributor-dashboard', 'contributor', '.stat-card'], ['admin-dashboard', 'admin', '.stat-card']]) {
@@ -241,7 +241,7 @@ test('appearance choice persists across route loads and remains selected in sett
     const light = reloadedSettings.doc.querySelector('[name="theme"][value="light"]');
     light.checked = true;
     light.dispatchEvent(new reloadedSettings.w.Event('change', { bubbles: true }));
-    assert.equal(reloadedSettings.w.localStorage.getItem('bayani.theme'), 'light');
+    assert.equal(reloadedSettings.w.localStorage.getItem('binaaklatan.theme'), 'light');
     reloadedSettings.dom.window.close();
     const lightHome = app('home', 'visitor', [fixture], '', {}, { theme: 'dark' }, {}, 'light');
     assert.equal(lightHome.doc.documentElement.dataset.bsTheme, 'light');
@@ -271,7 +271,7 @@ test('administrator system presentation settings update shared branding and repo
     assert.equal(admin.store.systemSettings().websiteName, 'Local Archive');
     assert.equal(admin.doc.querySelector('.brand-name').textContent, 'Local Archive');
     assert.equal(admin.doc.querySelector('.brand-sub').textContent, 'Community history collection');
-    const saved = JSON.parse(admin.w.localStorage.getItem('bayani.demo.v1')).systemSettings;
+    const saved = JSON.parse(admin.w.localStorage.getItem('binaaklatan.demo.v1')).systemSettings;
     admin.dom.window.close();
     const repository = app('repository', 'visitor', [fixture], '', {}, {}, saved);
     assert.ok(repository.doc.querySelector('.material-list-card'));

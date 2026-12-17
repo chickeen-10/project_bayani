@@ -1,6 +1,6 @@
 # Material submission and review workflow
 
-Project BAYANI stores contributor material records, review decisions, and notification records in MariaDB. Automated assessment results are stored on `materials`; append-only outcomes are recorded in `activity_logs`.
+BinaAklatan stores contributor material records, review decisions, and notification records in MariaDB. Automated assessment results are stored on `materials`; append-only outcomes are recorded in `activity_logs`.
 
 ## Statuses and transitions
 

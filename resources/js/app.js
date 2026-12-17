@@ -1,4 +1,4 @@
 import "./bootstrap";
 import "bootstrap";
-import "./bayani-data.js";
-import "./bayani-phase12.js";
+import "./binaaklatan-data.js";
+import "./binaaklatan-phase12.js";

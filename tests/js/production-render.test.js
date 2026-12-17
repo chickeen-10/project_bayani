@@ -10,7 +10,7 @@ const cssFiles = [...new Set([...assets(manifest['resources/css/app.css']), ...a
 const productionScript = readFileSync(new URL(`../../public/build/${appEntry.file}`, import.meta.url), 'utf8');
 const styles = cssFiles.map(file => readFileSync(new URL(`../../public/build/${file}`, import.meta.url), 'utf8')).join('\n');
 const themeScript = readFileSync(new URL('../../resources/views/components/theme-init.blade.php', import.meta.url), 'utf8').replace(/^\s*<script>\s*|\s*<\/script>\s*$/g, '');
-const phase12Source = readFileSync(new URL('../../resources/js/bayani-phase12.js', import.meta.url), 'utf8');
+const phase12Source = readFileSync(new URL('../../resources/js/binaaklatan-phase12.js', import.meta.url), 'utf8');
 const phase14Source = readFileSync(new URL('../../resources/css/phase14.css', import.meta.url), 'utf8');
 const appCssSource = readFileSync(new URL('../../resources/css/app.css', import.meta.url), 'utf8');
 const material = { id: 'BY-PROD', title: 'Community archive', description: 'A contributor-created source record.', category: 'Archives', author: 'Maria Santos', ownerId: 'demo-contributor', date: '2026-10-27', status: 'Approved', fileType: 'PDF', fileName: 'archive.pdf' };
@@ -28,11 +28,11 @@ test('built Vite bundle renders real page content visibly in both themes', () =>
         const errors = [];
         const virtualConsole = new VirtualConsole();
         virtualConsole.on('jsdomError', error => { if (!error.message.includes('navigation')) errors.push(error.message); });
-        const dom = new JSDOM(`<html><head><style>${styles}</style></head><body data-page="${page}" data-item-id="${material.id}"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">Project BAYANI</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container bayani-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
+        const dom = new JSDOM(`<html><head><style>${styles}</style></head><body data-page="${page}" data-item-id="${material.id}"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">BinaAklatan</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container binaaklatan-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
         const { window } = dom;
-        window.localStorage.setItem('bayani.role', role);
-        window.localStorage.setItem('bayani.theme', theme);
-        window.localStorage.setItem('bayani.demo.v1', JSON.stringify({ materials: [material], categories: ['Archives'], accountPreferences: { theme, notifications: { submission: true, decisions: true, announcements: true } } }));
+        window.localStorage.setItem('binaaklatan.role', role);
+        window.localStorage.setItem('binaaklatan.theme', theme);
+        window.localStorage.setItem('binaaklatan.demo.v1', JSON.stringify({ materials: [material], categories: ['Archives'], accountPreferences: { theme, notifications: { submission: true, decisions: true, announcements: true } } }));
         window.eval(themeScript);
         try { window.eval(productionScript); } catch (error) { errors.push(error.stack || String(error)); }
 
@@ -54,9 +54,9 @@ test('built Vite bundle renders real page content visibly in both themes', () =>
 test('live repository renderer uses only Laravel database payload', () => {
     const record = { id: 912, title: 'MariaDB Visible Resource', description: 'Database record body', status: 'Approved', has_file: false, published_at: '2026-10-27T00:00:00Z', created_at: '2026-10-27T00:00:00Z', contributor: { name: 'DB Contributor' }, curriculum: null, material_type: null, subjects: [{ name: 'Science' }], grade_levels: [{ name: 'Grade 6' }] };
     const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="repository"><main id="app-content"></main><div id="toast-host"></div></body></html>`, { url: 'http://localhost/repository?q=MariaDB', runScripts: 'outside-only' });
-    dom.window.BayaniBackend = { kind: 'repository', materials: { data: [record], total: 1, current_page: 1, last_page: 1 }, subjects: [{ id: 1, name: 'Science' }], grade_levels: [], curricula: [], material_types: [], tracks: [], strands: [], categories: [] };
-    dom.window.BayaniAuth = null;
-    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [{ id: 1, title: 'Local fake record', status: 'Approved' }], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.BinaAklatanBackend = { kind: 'repository', materials: { data: [record], total: 1, current_page: 1, last_page: 1 }, subjects: [{ id: 1, name: 'Science' }], grade_levels: [], curricula: [], material_types: [], tracks: [], strands: [], categories: [] };
+    dom.window.BinaAklatanAuth = null;
+    dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [{ id: 1, title: 'Local fake record', status: 'Approved' }], role: () => 'visitor', preferences: () => ({}) };
     dom.window.eval(productionScript);
     const content = dom.window.document.querySelector('#app-content').textContent;
     assert.match(content, /MariaDB Visible Resource/);
@@ -75,9 +75,9 @@ test('percentage badge appears only for currently auto-approved database materia
         { id: 923, title: 'Auto rejection', description: 'Rejected resource', status: 'Rejected', auto_review_outcome: 'auto_rejected', auto_review_score: 22, created_at: '2026-12-08T00:00:00Z', contributor: { name: 'Contributor' }, subjects: [], grade_levels: [] },
     ];
     const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="repository"><main id="app-content"></main></body></html>`, { url: 'http://localhost/repository', runScripts: 'outside-only' });
-    dom.window.BayaniBackend = { kind: 'repository', materials: { data: records, total: records.length, current_page: 1, last_page: 1 }, subjects: [], grade_levels: [], curricula: [], material_types: [], tracks: [], strands: [], categories: [] };
-    dom.window.BayaniAuth = null;
-    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.BinaAklatanBackend = { kind: 'repository', materials: { data: records, total: records.length, current_page: 1, last_page: 1 }, subjects: [], grade_levels: [], curricula: [], material_types: [], tracks: [], strands: [], categories: [] };
+    dom.window.BinaAklatanAuth = null;
+    dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
     dom.window.eval(productionScript);
     const badges = [...dom.window.document.querySelectorAll('.material-card-title .badge')];
     assert.equal(badges.length, 1);
@@ -97,9 +97,9 @@ test('auto-approved percentage badge is present in contributor detail, admin rev
     };
     const render = (page, role, backend, url) => {
         const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="${page}"><main id="app-content"></main><div id="toast-host"></div><div id="confirm-modal"><div id="confirm-message"></div><button id="confirm-action"></button></div></body></html>`, { url, runScripts: 'outside-only' });
-        dom.window.BayaniAuth = { id: 1, name: 'Test User', role };
-        dom.window.BayaniBackend = backend;
-        dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], users: () => [], role: () => role, currentProfile: () => ({ name: 'Test User' }), preferences: () => ({ theme: 'light', notifications: {} }) };
+        dom.window.BinaAklatanAuth = { id: 1, name: 'Test User', role };
+        dom.window.BinaAklatanBackend = backend;
+        dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], users: () => [], role: () => role, currentProfile: () => ({ name: 'Test User' }), preferences: () => ({ theme: 'light', notifications: {} }) };
         dom.window.eval(themeScript);
         dom.window.eval(productionScript);
         return dom;
@@ -121,9 +121,9 @@ test('auto-approved percentage badge is present in contributor detail, admin rev
 test('admin automated review settings and score logs render database-backed controls and evidence', () => {
     const render = (page, backend, url) => {
         const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="${page}"><main id="app-content"></main><div id="toast-host"></div><div id="confirm-modal"><div id="confirm-message"></div><button id="confirm-action"></button></div></body></html>`, { url, runScripts: 'outside-only' });
-        dom.window.BayaniAuth = { id: 1, name: 'Admin', role: 'admin' };
-        dom.window.BayaniBackend = backend;
-        dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], users: () => [], role: () => 'admin', currentProfile: () => ({ name: 'Admin' }), preferences: () => ({ theme: 'light', notifications: {} }) };
+        dom.window.BinaAklatanAuth = { id: 1, name: 'Admin', role: 'admin' };
+        dom.window.BinaAklatanBackend = backend;
+        dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], users: () => [], role: () => 'admin', currentProfile: () => ({ name: 'Admin' }), preferences: () => ({ theme: 'light', notifications: {} }) };
         dom.window.eval(themeScript);
         dom.window.eval(productionScript);
         return dom;
@@ -157,9 +157,9 @@ test('repository type badge stays in its own label row below the preview', () =>
         subjects: [], grade_levels: [],
     };
     const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="repository"><main id="app-content"></main></body></html>`, { url: 'http://localhost/repository', runScripts: 'outside-only' });
-    dom.window.BayaniBackend = { kind: 'repository', materials: { data: [record], total: 1, current_page: 1, last_page: 1 }, subjects: [], grade_levels: [], curricula: [], material_types: [], tracks: [], strands: [], categories: [] };
-    dom.window.BayaniAuth = null;
-    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.BinaAklatanBackend = { kind: 'repository', materials: { data: [record], total: 1, current_page: 1, last_page: 1 }, subjects: [], grade_levels: [], curricula: [], material_types: [], tracks: [], strands: [], categories: [] };
+    dom.window.BinaAklatanAuth = null;
+    dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
     dom.window.eval(productionScript);
     const content = dom.window.document.querySelector('#app-content');
     assert.equal(content.querySelector('.material-cover-label .cover-category')?.textContent, 'Assessment');
@@ -176,9 +176,9 @@ test('database resource details keep the preview in place and show attachments b
         attachments: [{ id: 7, original_filename: 'archive.pdf', mime_type: 'application/pdf', file_size: 1200, is_primary: true }],
     };
     const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="material" data-item-id="42"><main id="app-content"></main></body></html>`, { url: 'http://localhost/materials/42', runScripts: 'outside-only' });
-    dom.window.BayaniBackend = { kind: 'material', material };
-    dom.window.BayaniAuth = null;
-    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.BinaAklatanBackend = { kind: 'material', material };
+    dom.window.BinaAklatanAuth = null;
+    dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
     dom.window.eval(productionScript);
     const content = dom.window.document.querySelector('#app-content');
     const rows = [...content.querySelectorAll('dt')].map(item => item.textContent);
@@ -203,9 +203,9 @@ test('authorized confidential resource detail shows restricted visibility withou
         contributor: { name: 'Contributor' }, category: { name: 'Records' }, has_file: false, attachments: [],
     };
     const dom = new JSDOM(`<html><head></head><body data-page="material" data-item-id="43"><main id="app-content"></main></body></html>`, { url: 'http://localhost/materials/43', runScripts: 'outside-only' });
-    dom.window.BayaniBackend = { kind: 'material', material };
-    dom.window.BayaniAuth = null;
-    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
+    dom.window.BinaAklatanBackend = { kind: 'material', material };
+    dom.window.BinaAklatanAuth = null;
+    dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({}) };
     dom.window.eval(productionScript);
     const content = dom.window.document.querySelector('#app-content');
     const rows = [...content.querySelectorAll('dt')].map(item => item.textContent);
@@ -218,7 +218,7 @@ test('authorized confidential resource detail shows restricted visibility withou
 
 test('repository keeps simple search visible, advanced filters expandable, and query state removable', () => {
     const dom = new JSDOM(`<html><head></head><body data-page="repository"><main id="app-content"></main><div id="toast-host"></div></body></html>`, { url: 'http://localhost/repository?q=fractions&subject=2&grade=12&curriculum=3&category=4&sort=title', runScripts: 'outside-only' });
-    dom.window.BayaniBackend = {
+    dom.window.BinaAklatanBackend = {
         kind: 'repository', materials: { data: [], total: 0, current_page: 1, last_page: 2 },
         subjects: [{ id: 2, name: 'Mathematics' }], grade_levels: [{ id: 12, name: 'Grade 11' }],
         curricula: [{ id: 3, name: 'MATATAG' }], material_types: [{ id: 5, name: 'Worksheet' }],
@@ -226,12 +226,12 @@ test('repository keeps simple search visible, advanced filters expandable, and q
         tracks: [{ id: 1, name: 'Academic' }], strands: [{ id: 6, name: 'STEM' }],
         grade_metadata: [{ id: 12, stage: 'senior_high' }],
     };
-    dom.window.BayaniAuth = null;
-    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({ theme: 'light' }) };
+    dom.window.BinaAklatanAuth = null;
+    dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], role: () => 'visitor', preferences: () => ({ theme: 'light' }) };
     dom.window.eval(themeScript);
     dom.window.eval(productionScript);
     const content = dom.window.document.querySelector('#app-content');
-    assert.ok(content.querySelector('.bayani-page-heading'), 'repository uses the shared editorial page heading');
+    assert.ok(content.querySelector('.binaaklatan-page-heading'), 'repository uses the shared editorial page heading');
     assert.equal(content.querySelector('#search-query').value, 'fractions');
     assert.ok(content.querySelector('[name="subject"]'));
     assert.ok(content.querySelector('[name="grade"]'));
@@ -258,9 +258,9 @@ test('repository keeps simple search visible, advanced filters expandable, and q
 test('database homepage has distinct learning steps and dashboard metrics stay balanced', () => {
     const render = (page, backend, role) => {
         const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="${page}"><main id="app-content"></main><div id="toast-host"></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only' });
-        dom.window.BayaniAuth = { id: 1, name: 'Test User', role };
-        dom.window.BayaniBackend = backend;
-        dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => role, currentProfile: () => ({ name: 'Test User' }), preferences: () => ({}) };
+        dom.window.BinaAklatanAuth = { id: 1, name: 'Test User', role };
+        dom.window.BinaAklatanBackend = backend;
+        dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], role: () => role, currentProfile: () => ({ name: 'Test User' }), preferences: () => ({}) };
         dom.window.eval(themeScript);
         dom.window.eval(productionScript);
         return dom;
@@ -286,7 +286,7 @@ test('database homepage has distinct learning steps and dashboard metrics stay b
 });
 
 test('shared semantic theme tokens and dark utility overrides are included in the production CSS', () => {
-    for (const token of ['--bayani-bg', '--bayani-surface', '--bayani-text', '--bayani-text-muted', '--bayani-border', '--bayani-primary', '--bayani-input-bg', '--bayani-hover']) assert.ok(styles.includes(token), `missing ${token}`);
+    for (const token of ['--binaaklatan-bg', '--binaaklatan-surface', '--binaaklatan-text', '--binaaklatan-text-muted', '--binaaklatan-border', '--binaaklatan-primary', '--binaaklatan-input-bg', '--binaaklatan-hover']) assert.ok(styles.includes(token), `missing ${token}`);
     assert.match(styles, /\[data-theme=dark\]\s*\.text-dark/);
     assert.match(styles, /\[data-theme=dark\]\s*\.bg-white/);
 });
@@ -296,9 +296,9 @@ test('repository and home styling removes decorative boxes while keeping control
     assert.match(appCssSource, /\.form-control:focus, \.form-select:focus \{[^}]*border-color: var\(--teal\)/);
     assert.doesNotMatch(phase14Source, /\.panel,\s*\.toolbar,\s*\.stat-card,\s*\.card\s*\{\s*border:\s*0\s*!important/);
     assert.doesNotMatch(phase14Source, /html\[data-theme="dark"\] \.topbar[^{}]*\{[^}]*border-color: transparent !important/);
-    assert.match(phase14Source, /\.bayani-main \.panel, \.bayani-main \.toolbar, \.bayani-main \.stat-card, \.bayani-main \.card \{ border: 0;/);
+    assert.match(phase14Source, /\.binaaklatan-main \.panel, \.binaaklatan-main \.toolbar, \.binaaklatan-main \.stat-card, \.binaaklatan-main \.card \{ border: 0;/);
     assert.match(styles, /\.repository-search\.toolbar\{[^}]*border:0[^}]*background:transparent/);
-    assert.match(styles, /\.bayani-page-heading \.page-title\{margin:0;font:500[^}]*Georgia/);
+    assert.match(styles, /\.binaaklatan-page-heading \.page-title\{margin:0;font:500[^}]*Georgia/);
     assert.match(styles, /\.repository-results-bar\{[^}]*border:0/);
     assert.match(styles, /\.repository-more-filters summary:focus-visible/);
     assert.match(styles, /\.repository-sort-summary:focus-visible/);
@@ -311,16 +311,16 @@ test('repository and home styling removes decorative boxes while keeping control
 test('primary anchor buttons and highlighted dashboard metrics keep readable foregrounds in both themes', () => {
     assert.match(appCssSource, /\.btn\.btn-primary\s*\{[^}]*color:\s*var\(--bs-btn-color\)/);
     assert.match(appCssSource, /\.btn\.btn-outline-primary\s*\{[^}]*color:\s*var\(--bs-btn-color\)/);
-    assert.match(phase14Source, /\.dashboard-metrics \.col-xl-3:first-child \.stat-icon\s*\{[^}]*background:\s*var\(--bayani-surface-alt\);\s*color:\s*var\(--bayani-text\)/);
-    assert.match(phase14Source, /html\[data-theme="dark"\] \.dashboard-metrics \.col-xl-3:first-child \.small-label\s*\{[^}]*color:\s*var\(--bayani-kpi-label-on-primary\) !important/);
-    assert.match(phase14Source, /html\[data-theme="dark"\] \.dashboard-metrics \.col-xl-3:first-child \.stat-value\s*\{[^}]*color:\s*var\(--bayani-kpi-value-on-primary\) !important/);
+    assert.match(phase14Source, /\.dashboard-metrics \.col-xl-3:first-child \.stat-icon\s*\{[^}]*background:\s*var\(--binaaklatan-surface-alt\);\s*color:\s*var\(--binaaklatan-text\)/);
+    assert.match(phase14Source, /html\[data-theme="dark"\] \.dashboard-metrics \.col-xl-3:first-child \.small-label\s*\{[^}]*color:\s*var\(--binaaklatan-kpi-label-on-primary\) !important/);
+    assert.match(phase14Source, /html\[data-theme="dark"\] \.dashboard-metrics \.col-xl-3:first-child \.stat-value\s*\{[^}]*color:\s*var\(--binaaklatan-kpi-value-on-primary\) !important/);
 });
 
 test('archived route renders the archived list even when the page marker is stale', () => {
     const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="submissions"><main id="app-content"></main><div id="toast-host"></div><div id="confirm-modal"><div id="confirm-message"></div><button id="confirm-action"></button></div></body></html>`, { url: 'http://localhost/contributor/archived', runScripts: 'outside-only' });
-    dom.window.BayaniAuth = { id: 1, name: 'Contributor', role: 'contributor' };
-    dom.window.BayaniBackend = { kind: 'records', archived_count: 1, can_permanently_delete: false, materials: { data: [{ id: 77, title: 'Archived fixture', description: 'Private archive record', status: 'Archived', deleted_at: '2026-10-27T00:00:00Z', attachments_count: 2, contributor: { name: 'Contributor' } }], current_page: 1, last_page: 1, total: 1 } };
-    dom.window.BayaniStore = { systemSettings: () => ({}), role: () => 'contributor', currentProfile: () => ({ name: 'Contributor' }), preferences: () => ({ theme: 'light' }) };
+    dom.window.BinaAklatanAuth = { id: 1, name: 'Contributor', role: 'contributor' };
+    dom.window.BinaAklatanBackend = { kind: 'records', archived_count: 1, can_permanently_delete: false, materials: { data: [{ id: 77, title: 'Archived fixture', description: 'Private archive record', status: 'Archived', deleted_at: '2026-10-27T00:00:00Z', attachments_count: 2, contributor: { name: 'Contributor' } }], current_page: 1, last_page: 1, total: 1 } };
+    dom.window.BinaAklatanStore = { systemSettings: () => ({}), role: () => 'contributor', currentProfile: () => ({ name: 'Contributor' }), preferences: () => ({ theme: 'light' }) };
     dom.window.eval(themeScript);
     dom.window.eval(productionScript);
     const content = dom.window.document.querySelector('#app-content');
@@ -338,9 +338,9 @@ test('profile picture labels render clean UTF-8 punctuation and upload limits', 
         ['profile', { kind: 'profile', profile: { id: 1, name: 'Test User', email: 'test@example.test', role: 'contributor' } }],
     ]) {
         const dom = new JSDOM(`<html><head></head><body data-page="${page}"><main id="app-content"></main></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only' });
-        dom.window.BayaniBackend = backend;
-        dom.window.BayaniAuth = backend ? backend.profile : null;
-        dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], users: () => [], role: () => 'visitor', currentProfile: () => ({ id: 'guest', name: 'Guest', email: 'guest@example.test' }), preferences: () => ({ theme: 'light', notifications: {} }) };
+        dom.window.BinaAklatanBackend = backend;
+        dom.window.BinaAklatanAuth = backend ? backend.profile : null;
+        dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], users: () => [], role: () => 'visitor', currentProfile: () => ({ id: 'guest', name: 'Guest', email: 'guest@example.test' }), preferences: () => ({ theme: 'light', notifications: {} }) };
         dom.window.eval(productionScript);
         const label = [...dom.window.document.querySelectorAll('label')].find(x => x.textContent.includes('Profile picture'))?.textContent;
         assert.equal(label, 'Profile picture \u2014 PNG/JPG/WEBP, max 10 MB');
@@ -355,15 +355,15 @@ test('built authenticated pages render real account forms without exposing demo 
         const errors = [];
         const virtualConsole = new VirtualConsole();
         virtualConsole.on('jsdomError', error => { if (!error.message.includes('navigation')) errors.push(error.message); });
-        const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"><style>${styles}</style></head><body data-page="${page}" data-item-id=""><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">Project BAYANI</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container bayani-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
+        const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"><style>${styles}</style></head><body data-page="${page}" data-item-id=""><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">BinaAklatan</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container binaaklatan-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
         const { window } = dom;
-        window.BayaniAuth = { id: 17, name: 'Authenticated Person', email: 'person@example.test', role: 'contributor', organization: 'Community School', contact: '', bio: 'Educator', avatar: '' };
-        window.BayaniAuthErrors = [];
-        window.BayaniOldInput = {};
-        window.localStorage.setItem('bayani.role', 'admin');
-        window.localStorage.setItem('bayani.theme', 'dark');
+        window.BinaAklatanAuth = { id: 17, name: 'Authenticated Person', email: 'person@example.test', role: 'contributor', organization: 'Community School', contact: '', bio: 'Educator', avatar: '' };
+        window.BinaAklatanAuthErrors = [];
+        window.BinaAklatanOldInput = {};
+        window.localStorage.setItem('binaaklatan.role', 'admin');
+        window.localStorage.setItem('binaaklatan.theme', 'dark');
         const legacy = JSON.stringify({ materials: [{ id: 'BY-OLD', title: 'Legacy browser record', status: 'Approved' }] });
-        window.localStorage.setItem('bayani.demo.v1', legacy);
+        window.localStorage.setItem('binaaklatan.demo.v1', legacy);
         window.eval(themeScript);
         try { window.eval(productionScript); } catch (error) { errors.push(error.stack || String(error)); }
 
@@ -377,8 +377,8 @@ test('built authenticated pages render real account forms without exposing demo 
         }
         if (page === 'profile') assert.equal(content.querySelector('#profile-form[data-real-profile="true"] input[name="email"]')?.value, 'person@example.test');
         assert.match(window.document.getElementById('role-label').textContent, /Authenticated Person.*Contributor/);
-        assert.equal(window.localStorage.getItem('bayani.role'), 'admin', 'the old demo role preference is preserved');
-        assert.equal(window.localStorage.getItem('bayani.demo.v1'), legacy, 'the existing demo record is preserved');
+        assert.equal(window.localStorage.getItem('binaaklatan.role'), 'admin', 'the old demo role preference is preserved');
+        assert.equal(window.localStorage.getItem('binaaklatan.demo.v1'), legacy, 'the existing demo record is preserved');
         assert.deepEqual(errors, [], `${page}: runtime errors`);
         dom.window.close();
     }
@@ -389,12 +389,12 @@ test('built material form posts real multipart files and exposes authorized atta
     const virtualConsole = new VirtualConsole();
     const errors = [];
     virtualConsole.on('jsdomError', error => { if (!error.message.includes('navigation')) errors.push(error.message); });
-    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"><style>${styles}</style></head><body data-page="edit" data-item-id="42"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">Project BAYANI</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container bayani-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
+    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"><style>${styles}</style></head><body data-page="edit" data-item-id="42"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">BinaAklatan</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container binaaklatan-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
     const { window } = dom;
-    window.BayaniAuth = { id: 1, name: 'Contributor', role: 'contributor' };
-    window.BayaniAuthErrors = [];
-    window.BayaniOldInput = {};
-    window.BayaniBackend = { kind:'material-form', max_upload_mb:20, material:{ id:42, title:'Lesson', description:'A resource', attachment_type:'instructional_material', status:'Revision Requested', has_file:true, original_filename:'cover.png', file_type:'image/png', file_size:300, subjects:[{id:1,name:'Mathematics'}], grade_levels:[{id:2,name:'Grade 2'}], attachments:[{id:99,original_filename:'cover.png',mime_type:'image/png',file_size:300,display_order:0,is_primary:true}] }, curricula:[], subjects:[{id:1,name:'Mathematics'},{id:3,name:'Science'}], grade_levels:[{id:2,name:'Grade 2'},{id:4,name:'Grade 4'}], material_types:[], tracks:[], strands:[], categories:[], subject_mappings:[], grade_metadata:[], track_metadata:[], strand_metadata:[] };
+    window.BinaAklatanAuth = { id: 1, name: 'Contributor', role: 'contributor' };
+    window.BinaAklatanAuthErrors = [];
+    window.BinaAklatanOldInput = {};
+    window.BinaAklatanBackend = { kind:'material-form', max_upload_mb:20, material:{ id:42, title:'Lesson', description:'A resource', attachment_type:'instructional_material', status:'Revision Requested', has_file:true, original_filename:'cover.png', file_type:'image/png', file_size:300, subjects:[{id:1,name:'Mathematics'}], grade_levels:[{id:2,name:'Grade 2'}], attachments:[{id:99,original_filename:'cover.png',mime_type:'image/png',file_size:300,display_order:0,is_primary:true}] }, curricula:[], subjects:[{id:1,name:'Mathematics'},{id:3,name:'Science'}], grade_levels:[{id:2,name:'Grade 2'},{id:4,name:'Grade 4'}], material_types:[], tracks:[], strands:[], categories:[], subject_mappings:[], grade_metadata:[], track_metadata:[], strand_metadata:[] };
     window.eval(themeScript);
     window.eval(productionScript);
     const form = window.document.querySelector('#db-material-form');
@@ -424,10 +424,10 @@ test('built material form posts real multipart files and exposes authorized atta
     science.checked = true;
     science.dispatchEvent(new window.Event('change', { bubbles: true }));
     assert.match(form.querySelector('#subjects-toggle').textContent, /2 selected/);
-    assert.equal(form.querySelectorAll('[data-multi-select="subjects"] .bayani-multiselect-selected .bayani-selection-chip').length, 2);
+    assert.equal(form.querySelectorAll('[data-multi-select="subjects"] .binaaklatan-multiselect-selected .binaaklatan-selection-chip').length, 2);
     form.querySelector('[data-remove-option="3"]').click();
     assert.equal(science.checked, false, 'selected chip removes its checkbox value');
-    assert.equal(form.querySelectorAll('[data-multi-select="subjects"] .bayani-multiselect-selected .bayani-selection-chip').length, 1);
+    assert.equal(form.querySelectorAll('[data-multi-select="subjects"] .binaaklatan-multiselect-selected .binaaklatan-selection-chip').length, 1);
     subjectsToggle.click();
     window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     assert.equal(form.querySelector('#subjects-options').hidden, true);
@@ -455,8 +455,8 @@ test('built material form posts real multipart files and exposes authorized atta
 
 test('upload subject and grade options require mappings for every selected grade', () => {
     const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"></head><body data-page="upload"><main id="app-content"></main><div id="toast-host"></div></body></html>`, { url: 'http://localhost/contributor/upload', runScripts: 'outside-only' });
-    dom.window.BayaniAuth = { id: 1, name: 'Contributor', role: 'contributor' };
-    dom.window.BayaniBackend = {
+    dom.window.BinaAklatanAuth = { id: 1, name: 'Contributor', role: 'contributor' };
+    dom.window.BinaAklatanBackend = {
         kind: 'material-form',
         max_upload_mb: 20,
         material: { attachment_type: 'instructional_material', curriculum_id: 1 },
@@ -472,7 +472,7 @@ test('upload subject and grade options require mappings for every selected grade
         grade_metadata: [{ id: 7, stage: 'junior_high' }, { id: 8, stage: 'junior_high' }],
         track_metadata: [], strand_metadata: [],
     };
-    dom.window.BayaniStore = { systemSettings: () => ({}), materials: () => [], role: () => 'contributor', currentProfile: () => ({ name: 'Contributor' }), preferences: () => ({}) };
+    dom.window.BinaAklatanStore = { systemSettings: () => ({}), materials: () => [], role: () => 'contributor', currentProfile: () => ({ name: 'Contributor' }), preferences: () => ({}) };
     dom.window.eval(productionScript);
     const form = dom.window.document.querySelector('#db-material-form');
     const grade7 = form.querySelector('#grade_levels-7');
@@ -490,12 +490,12 @@ test('upload subject and grade options require mappings for every selected grade
 });
 
 test('new non-instructional submissions still require an attachment', () => {
-    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"></head><body data-page="upload"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">Project BAYANI</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container bayani-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only' });
+    const dom = new JSDOM(`<html><head><meta name="csrf-token" content="test-token"></head><body data-page="upload"><span class="brand-name"></span><span class="brand-sub"></span><span class="footer-title">BinaAklatan</span><span id="role-label"></span><span id="nav-avatar"></span><span id="notification-count"></span><div id="notification-preview"></div><main class="container binaaklatan-main" id="app-content"></main><div id="toast-host"></div><div id="confirm-modal" class="modal"><div class="modal-dialog"><div class="modal-content"><p id="confirm-message"></p><button id="confirm-action"></button></div></div></div></body></html>`, { url: 'http://localhost/', runScripts: 'outside-only' });
     const { window } = dom;
-    window.BayaniAuth = { id: 1, name: 'Contributor', role: 'contributor' };
-    window.BayaniAuthErrors = [];
-    window.BayaniOldInput = {};
-    window.BayaniBackend = { kind:'material-form', max_upload_mb:20, material:{}, curricula:[], subjects:[], grade_levels:[], material_types:[], tracks:[], strands:[], categories:[], subject_mappings:[], grade_metadata:[], track_metadata:[], strand_metadata:[] };
+    window.BinaAklatanAuth = { id: 1, name: 'Contributor', role: 'contributor' };
+    window.BinaAklatanAuthErrors = [];
+    window.BinaAklatanOldInput = {};
+    window.BinaAklatanBackend = { kind:'material-form', max_upload_mb:20, material:{}, curricula:[], subjects:[], grade_levels:[], material_types:[], tracks:[], strands:[], categories:[], subject_mappings:[], grade_metadata:[], track_metadata:[], strand_metadata:[] };
     window.eval(themeScript);
     window.eval(productionScript);
     const form = window.document.querySelector('#db-material-form');
@@ -524,9 +524,9 @@ test('built database catalog and educational resource forms render real backend 
     for (const testCase of catalogs) {
         const errors=[]; const vc=new VirtualConsole(); vc.on('jsdomError',e=>{if(!e.message.includes('navigation'))errors.push(e.message);});
         const dom=new JSDOM(`<html><head><meta name="csrf-token" content="token"><style>${styles}</style></head><body data-page="${testCase.page}"><div id="app-content"></div><div id="toast-host"></div><div id="confirm-modal"><div id="confirm-message"></div><button id="confirm-action"></button></div></body></html>`,{url:'http://localhost/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
-        dom.window.BayaniAuth={id:1,name:'Admin',email:'admin@example.test',role:testCase.role};
-        dom.window.BayaniBackend=testCase.backend;
-        dom.window.localStorage.setItem('bayani.theme','dark'); dom.window.eval(themeScript);
+        dom.window.BinaAklatanAuth={id:1,name:'Admin',email:'admin@example.test',role:testCase.role};
+        dom.window.BinaAklatanBackend=testCase.backend;
+        dom.window.localStorage.setItem('binaaklatan.theme','dark'); dom.window.eval(themeScript);
         try { dom.window.eval(productionScript); } catch(e) { errors.push(e.stack||String(e)); }
         assert.ok(dom.window.document.querySelector('#app-content').textContent.includes(testCase.expected),`${testCase.page}: expected DB-backed content`);
         assert.deepEqual(errors,[],`${testCase.page}: runtime errors`); dom.window.close();
@@ -541,8 +541,8 @@ test('built review screens show append-only history and database workflow notifi
     for (const testCase of cases) {
         const errors=[]; const vc=new VirtualConsole(); vc.on('jsdomError',e=>{if(!e.message.includes('navigation'))errors.push(e.message);});
         const dom=new JSDOM(`<html><head><meta name="csrf-token" content="token"><style>${styles}</style></head><body data-page="${testCase.page}" data-item-id="18"><div id="app-content"></div><div id="toast-host"></div><div id="confirm-modal"><div id="confirm-message"></div><button id="confirm-action"></button></div></body></html>`,{url:'http://localhost/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
-        dom.window.BayaniAuth={id:1,name:'Test account',role:testCase.role}; dom.window.BayaniBackend=testCase.backend;
-        dom.window.localStorage.setItem('bayani.theme','dark'); dom.window.eval(themeScript); dom.window.eval(productionScript);
+        dom.window.BinaAklatanAuth={id:1,name:'Test account',role:testCase.role}; dom.window.BinaAklatanBackend=testCase.backend;
+        dom.window.localStorage.setItem('binaaklatan.theme','dark'); dom.window.eval(themeScript); dom.window.eval(productionScript);
         const content=dom.window.document.querySelector('#app-content');
         for(const text of testCase.expected) assert.ok(content.textContent.includes(text),`${testCase.page}: expected ${text}`);
         assert.deepEqual(errors,[],`${testCase.page}: runtime errors`); dom.window.close();
@@ -551,8 +551,8 @@ test('built review screens show append-only history and database workflow notifi
 
 test('built administrator queue exposes database filter controls', () => {
     const dom=new JSDOM(`<html><head><meta name="csrf-token" content="token"><style>${styles}</style></head><body data-page="review-queue"><div id="app-content"></div><div id="toast-host"></div><div id="confirm-modal"><div id="confirm-message"></div><button id="confirm-action"></button></div></body></html>`,{url:'http://localhost/admin/review?status=Pending',runScripts:'outside-only',pretendToBeVisual:true});
-    dom.window.BayaniAuth={id:1,name:'Admin',role:'admin'};
-    dom.window.BayaniBackend={kind:'records',materials:{data:[],current_page:1,last_page:1,total:0},categories:[],curricula:[{id:1,name:'MATATAG'}],subjects:[{id:2,name:'Science'}],grade_levels:[{id:4,name:'Grade 4'}],contributors:[{id:3,name:'Contributor'}],material_types:[],tracks:[],strands:[]};
+    dom.window.BinaAklatanAuth={id:1,name:'Admin',role:'admin'};
+    dom.window.BinaAklatanBackend={kind:'records',materials:{data:[],current_page:1,last_page:1,total:0},categories:[],curricula:[{id:1,name:'MATATAG'}],subjects:[{id:2,name:'Science'}],grade_levels:[{id:4,name:'Grade 4'}],contributors:[{id:3,name:'Contributor'}],material_types:[],tracks:[],strands:[]};
     dom.window.eval(themeScript); dom.window.eval(productionScript);
     const form=dom.window.document.querySelector('.toolbar');
     for(const name of ['status','subject','grade','curriculum','contributor']) assert.ok(form.querySelector(`[name="${name}"]`),`missing ${name} filter`);
@@ -571,8 +571,8 @@ test('administrator review queue badges all attachment categories', () => {
         category: { name: 'Archives' },
     }));
     const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="review-queue"><div id="app-content"></div></body></html>`, { url: 'http://localhost/admin/review', runScripts: 'outside-only' });
-    dom.window.BayaniAuth = { id: 1, name: 'Admin', role: 'admin' };
-    dom.window.BayaniBackend = { kind: 'records', materials: { data: records, current_page: 1, last_page: 1, total: records.length }, categories: [], curricula: [], subjects: [], grade_levels: [], contributors: [], material_types: [], tracks: [], strands: [] };
+    dom.window.BinaAklatanAuth = { id: 1, name: 'Admin', role: 'admin' };
+    dom.window.BinaAklatanBackend = { kind: 'records', materials: { data: records, current_page: 1, last_page: 1, total: records.length }, categories: [], curricula: [], subjects: [], grade_levels: [], contributors: [], material_types: [], tracks: [], strands: [] };
     dom.window.eval(themeScript);
     dom.window.eval(productionScript);
     const content = dom.window.document.querySelector('#app-content');
@@ -612,8 +612,8 @@ test('admin review detail shows attachment-specific metadata and one adaptive re
             reviews: [{ decision: 'Revision Requested', remarks: 'Earlier reviewer note', reviewed_at: '2026-12-05T10:00:00Z', reviewer: { name: 'Reviewer' } }],
         };
         const dom = new JSDOM(`<html><head><meta name="csrf-token" content="token"></head><body data-page="review"><div id="app-content"></div></body></html>`, { url: 'http://localhost/admin/review/42', runScripts: 'outside-only' });
-        dom.window.BayaniAuth = { id: 1, name: 'Admin', role: 'admin' };
-        dom.window.BayaniBackend = { kind: 'material', material, transitions: ['Approved', 'Rejected', 'Revision Requested'] };
+        dom.window.BinaAklatanAuth = { id: 1, name: 'Admin', role: 'admin' };
+        dom.window.BinaAklatanBackend = { kind: 'material', material, transitions: ['Approved', 'Rejected', 'Revision Requested'] };
         dom.window.eval(themeScript);
         dom.window.eval(productionScript);
         return dom;
