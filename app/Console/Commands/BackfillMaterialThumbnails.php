@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 class BackfillMaterialThumbnails extends Command
 {
-    protected $signature = 'bayani:backfill-thumbnails';
+    protected $signature = 'binaaklatan:backfill-thumbnails';
 
     protected $description = 'Generate private, content-derived thumbnails for stored educational resources';
 

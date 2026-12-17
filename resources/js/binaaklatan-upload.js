@@ -1,4 +1,4 @@
-import { escapeHtml, fileLabel, fileUrl, paintThumbnail, thumbnailMarkup, validateFile } from './bayani-files';
+import { escapeHtml, fileLabel, fileUrl, paintThumbnail, thumbnailMarkup, validateFile } from './binaaklatan-files';
 
 export function enhanceUpload(form, store) {
     if (!form) return;

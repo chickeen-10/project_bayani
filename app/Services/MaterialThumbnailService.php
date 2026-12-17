@@ -63,7 +63,7 @@ class MaterialThumbnailService
                 }
                 $storage->delete($relativePath);
             }
-            $relativePath = 'thumbnails/openxml-'.($attachment ? 'attachment-' : 'material-').(int) $material->getKey().'-'.hash('sha256', strtolower($fingerprint).'|bayani-openxml-content-v1').'.svg';
+            $relativePath = 'thumbnails/openxml-'.($attachment ? 'attachment-' : 'material-').(int) $material->getKey().'-'.hash('sha256', strtolower($fingerprint).'|binaaklatan-openxml-content-v1').'.svg';
             if ($material->thumbnail_path !== $relativePath) $this->invalidateTextSnapshotThumbnail($material, $attachment);
             if ($storage->exists($relativePath)) {
                 $cached = $storage->get($relativePath);
@@ -102,7 +102,7 @@ class MaterialThumbnailService
         }
         $outputExtension = 'png';
         // Bump the version when thumbnail rendering changes so old generic covers cannot survive in cache.
-        $rendererVersion = 'bayani-preview-v4';
+        $rendererVersion = 'binaaklatan-preview-v4';
         $relativePath = 'thumbnails/'.hash('sha256', $fingerprint.'|'.$rendererVersion.'|'.$extension).'.'.$outputExtension;
 
         $reused = $storage->exists($relativePath);
@@ -199,7 +199,7 @@ class MaterialThumbnailService
 
     private function renderPdf(string $sourcePath): string
     {
-        $directory = storage_path('framework/cache/bayani-thumbnails');
+        $directory = storage_path('framework/cache/binaaklatan-thumbnails');
         if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
             throw new \RuntimeException('The temporary thumbnail directory is unavailable.');
         }
@@ -227,11 +227,11 @@ class MaterialThumbnailService
 
     private function disk(Material $material): string
     {
-        return in_array($material->file_disk, ['bayani_uploads', 'local'], true) ? ($material->file_disk ?: 'bayani_uploads') : 'bayani_uploads';
+        return in_array($material->file_disk, ['binaaklatan_uploads', 'local'], true) ? ($material->file_disk ?: 'binaaklatan_uploads') : 'binaaklatan_uploads';
     }
 
     private function attachmentDisk(MaterialAttachment $attachment): string
     {
-        return in_array($attachment->storage_disk, ['bayani_uploads', 'local'], true) ? $attachment->storage_disk : 'bayani_uploads';
+        return in_array($attachment->storage_disk, ['binaaklatan_uploads', 'local'], true) ? $attachment->storage_disk : 'binaaklatan_uploads';
     }
 }

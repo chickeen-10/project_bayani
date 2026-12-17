@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { enhanceDatabasePreviews, enhanceOfficeAttachmentThumbnails, installPreviewInteractions, isRenderableOfficeThumbnailResponse, renderFilePreview } from '../../resources/js/bayani-file-preview.js';
+import { enhanceDatabasePreviews, enhanceOfficeAttachmentThumbnails, installPreviewInteractions, isRenderableOfficeThumbnailResponse, renderFilePreview } from '../../resources/js/binaaklatan-file-preview.js';
 import ExcelJS from 'exceljs';
-import { renderXlsxDocument } from '../../resources/js/bayani-file-preview.js';
+import { renderXlsxDocument } from '../../resources/js/binaaklatan-file-preview.js';
 
 test('Office thumbnail accepts actual content SVGs and raster images but rejects placeholder SVGs', () => {
-    const response = (type, marker = null, ok = true) => ({ ok, headers: { get: name => name.toLowerCase() === 'content-type' ? type : name.toLowerCase() === 'x-bayani-thumbnail' ? marker : null } });
+    const response = (type, marker = null, ok = true) => ({ ok, headers: { get: name => name.toLowerCase() === 'content-type' ? type : name.toLowerCase() === 'x-binaaklatan-thumbnail' ? marker : null } });
     assert.equal(isRenderableOfficeThumbnailResponse(response('image/svg+xml', 'content')), true);
     assert.equal(isRenderableOfficeThumbnailResponse(response('image/jpeg')), true);
     assert.equal(isRenderableOfficeThumbnailResponse(response('image/svg+xml')), false);
@@ -17,6 +17,7 @@ test('spreadsheet preview loads the original workbook and keeps download separat
     const html = renderFilePreview({
         format: 'xlsx',
         material: { id: 7, title: 'Quarter report', original_filename: 'report.xlsx', file_size: 1234 },
+        resource_url: '/materials/7',
         download_url: '/materials/7/file',
         preview_data: { sheets: [
             { name: 'Results', rows: [['Quarter', 'Score'], ['Q1', '98']] },
@@ -25,6 +26,7 @@ test('spreadsheet preview loads the original workbook and keeps download separat
     });
 
     assert.match(html, /Loading browser preview of original file contents/);
+    assert.match(html, /href="\/materials\/7">Back to resource/);
     assert.match(html, /href="\/materials\/7\/file">Download original/);
     assert.doesNotMatch(html, /href="[^\"]+" download=/);
 });

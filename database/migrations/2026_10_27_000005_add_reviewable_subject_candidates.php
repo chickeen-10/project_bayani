@@ -23,7 +23,7 @@ return new class extends Migration
             'GAS electives (administrator-defined)','TVL specializations (administrator-defined)',
             'Arts and Design track subjects (administrator-defined)','Sports track subjects (administrator-defined)',
         ];
-        $rows=collect($names)->map(fn($name)=>['name'=>$name,'code'=>'CANDIDATE-'.Str::upper(Str::substr(Str::slug($name),0,65)),'description'=>'Candidate from the expanded Project BAYANI scope. Verify the official curriculum guide and grade/school-year applicability, then map and activate before contributor use.','status'=>'inactive','created_at'=>now(),'updated_at'=>now()])->all();
+        $rows=collect($names)->map(fn($name)=>['name'=>$name,'code'=>'CANDIDATE-'.Str::upper(Str::substr(Str::slug($name),0,65)),'description'=>'Candidate from the expanded BinaAklatan scope. Verify the official curriculum guide and grade/school-year applicability, then map and activate before contributor use.','status'=>'inactive','created_at'=>now(),'updated_at'=>now()])->all();
         DB::table('subjects')->insertOrIgnore($rows);
     }
     public function down(): void

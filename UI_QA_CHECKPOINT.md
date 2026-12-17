@@ -1,10 +1,10 @@
-# Project BAYANI UI QA checkpoint
+# BinaAklatan UI QA checkpoint
 
 Updated: 2026-10-28
 
 ## Confirmed implementation
 
-- Active renderer: `resources/js/bayani-phase12.js`; active CSS entry: `resources/css/app.css`, importing `phase14.css`.
+- Active renderer: `resources/js/binaaklatan-phase12.js`; active CSS entry: `resources/css/app.css`, importing `phase14.css`.
 - Workspace renderer uses a dedicated rail/content grid. Homepage has an editorial hero, visible CTA text, layered secondary panel, and dashboard metric treatments.
 - Mobile navigation toggle has `aria-label="Toggle main navigation"`; shared styling gives it a surface and theme-aware icon treatment, and shared focus/disabled states are defined.
 - Vite production build passes. Warning: some bundles exceed 500 kB minified; investigate chunk composition/performance rather than suppressing the warning.

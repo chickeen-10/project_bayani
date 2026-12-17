@@ -13,6 +13,14 @@ class Material extends Model
 {
     use SoftDeletes;
 
+    public const TYPE_INSTRUCTIONAL_MATERIAL = 'instructional_material';
+    public const TYPE_GENERAL_HISTORICAL_ARCHIVE = 'general_historical_archive';
+    public const TYPE_CONFIDENTIAL_RECORD = 'confidential_record';
+    public const PUBLIC_ATTACHMENT_TYPES = [
+        self::TYPE_INSTRUCTIONAL_MATERIAL,
+        self::TYPE_GENERAL_HISTORICAL_ARCHIVE,
+    ];
+
     protected $appends = ['has_file'];
 
     protected $hidden = ['file_path', 'file_disk', 'file_sha256', 'thumbnail_path'];
@@ -22,21 +30,32 @@ class Material extends Model
     public const STATUS_TRANSITIONS = [
         'Draft' => ['Pending', 'Archived'],
         'Pending' => ['Approved', 'Rejected', 'Revision Requested', 'Archived'],
-        'Rejected' => ['Pending', 'Archived'],
+        'Rejected' => ['Pending', 'Approved', 'Archived'],
         'Revision Requested' => ['Pending', 'Archived'],
-        'Approved' => ['Pending', 'Archived'],
+        'Approved' => ['Pending', 'Rejected', 'Archived'],
         'Archived' => [],
     ];
 
     protected $fillable = [
-        'title', 'description', 'topic', 'keywords', 'category_id', 'curriculum_id', 'material_type_id', 'track_id', 'strand_id',
+        'title', 'description', 'topic', 'keywords', 'attachment_type', 'category_id', 'curriculum_id', 'material_type_id', 'track_id', 'strand_id',
         'contributor_id', 'status', 'file_path', 'file_disk', 'original_filename', 'file_type',
         'file_size', 'file_sha256', 'thumbnail_path', 'submitted_at', 'published_at',
+        'auto_review_score', 'auto_review_outcome', 'auto_review_matched_keywords', 'auto_review_missing_keywords',
+        'auto_review_breakdown', 'auto_reviewed_at',
     ];
 
     protected function casts(): array
     {
-        return ['file_size' => 'integer', 'submitted_at' => 'datetime', 'published_at' => 'datetime'];
+        return [
+            'file_size' => 'integer',
+            'submitted_at' => 'datetime',
+            'published_at' => 'datetime',
+            'auto_review_score' => 'float',
+            'auto_review_matched_keywords' => 'array',
+            'auto_review_missing_keywords' => 'array',
+            'auto_review_breakdown' => 'array',
+            'auto_reviewed_at' => 'datetime',
+        ];
     }
 
     public function canTransitionTo(string $status): bool

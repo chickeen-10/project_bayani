@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'BinaAklatan'),
 
     /*
     |--------------------------------------------------------------------------
@@ -67,7 +67,7 @@ return [
 
     'timezone' => 'UTC',
 
-    'bayani_max_upload_mb' => (int) env('BAYANI_MAX_UPLOAD_MB', 20),
+    'binaaklatan_max_upload_mb' => (int) env('BINAAKLATAN_MAX_UPLOAD_MB', 20),
 
     /*
     |--------------------------------------------------------------------------

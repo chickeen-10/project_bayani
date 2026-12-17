@@ -9,7 +9,7 @@ export function isRenderableOfficeThumbnailResponse(response) {
     if (!response?.ok) return false;
     const type = response.headers?.get('content-type') || '';
     return /^image\/(jpeg|png|webp)$/i.test(type)
-        || (/^image\/svg\+xml(?:;|$)/i.test(type) && response.headers?.get('X-Bayani-Thumbnail') === 'content');
+        || (/^image\/svg\+xml(?:;|$)/i.test(type) && response.headers?.get('X-BinaAklatan-Thumbnail') === 'content');
 }
 
 function showOfficeThumbnailFallback(image) {
@@ -279,6 +279,7 @@ export function renderFilePreview(backend) {
     const title = escape(material.title || 'Educational resource');
     const format = escape(String(backend?.format || 'file').toUpperCase());
     const size = Number(material.file_size || 0).toLocaleString();
+    const resourceUrl = escape(backend?.resource_url || ('/materials/' + encodeURIComponent(material.id)));
     const mediaUrl = escape(backend?.preview_url ? (backend.preview_url.includes('stream=') ? backend.preview_url : backend.preview_url + (backend.preview_url.includes('?') ? '&' : '?') + 'stream=1') : '');
     const video = ['mp4','webm'].includes(backend?.format);
     const audio = ['mp3','wav','ogg'].includes(backend?.format);
@@ -288,7 +289,7 @@ export function renderFilePreview(backend) {
                 : video ? '<div class="media-preview"><video class="media-video-player" controls playsinline preload="metadata" aria-label="Video preview"><source src="' + mediaUrl + '" type="' + (backend.format === 'mp4' ? 'video/mp4' : 'video/webm') + '"></video><p class="media-preview-error small text-secondary" role="status" hidden>This video could not be played. Its codec may not be supported by this browser. Download the original to try another player.</p></div>'
                     : audio ? '<div class="media-preview"><audio class="media-audio-player" controls preload="metadata" aria-label="Audio preview"><source src="' + mediaUrl + '" type="' + ({mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg'}[backend.format]) + '"></audio><p class="media-preview-error small text-secondary" role="status" hidden>This audio could not be played. Its codec may not be supported by this browser. Download the original to try another player.</p></div>'
                         : '<div class="alert alert-warning">This file format is available as a download only.</div>';
-    return '<header class="page-heading"><div><p class="eyebrow">RESOURCE PREVIEW</p><h1 class="page-title">' + title + '</h1><p class="text-secondary mb-0">' + format + ' · ' + filename + '</p></div><a class="btn btn-light border" href="/materials/' + encodeURIComponent(material.id) + '">Back to resource</a></header><section class="panel p-3 p-lg-4 file-preview-viewer"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h5 mb-1">' + filename + '</h2><span class="small-label">' + format + ' preview · ' + size + ' bytes</span></div><a class="btn btn-primary" href="' + escape(backend?.download_url || ('/materials/' + encodeURIComponent(material.id) + '/file')) + '">Download original</a></div>' + preview + '</section>';
+    return '<header class="page-heading"><div><p class="eyebrow">RESOURCE PREVIEW</p><h1 class="page-title">' + title + '</h1><p class="text-secondary mb-0">' + format + ' · ' + filename + '</p></div><a class="btn btn-light border" href="' + resourceUrl + '">Back to resource</a></header><section class="panel p-3 p-lg-4 file-preview-viewer"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h5 mb-1">' + filename + '</h2><span class="small-label">' + format + ' preview · ' + size + ' bytes</span></div><a class="btn btn-primary" href="' + escape(backend?.download_url || ('/materials/' + encodeURIComponent(material.id) + '/file')) + '">Download original</a></div>' + preview + '</section>';
 }
 
 export async function renderPdfDocument(sourceUrl, pdfjs, host, documentRef = document) {
@@ -500,10 +501,10 @@ export function enhanceDatabasePreviews(root, backend) {
         }
         if (extension === 'pdf') {
             const frame = root.querySelector('.doc-frame');
-            if (frame && !frame.closest('.resource-preview-wide')) placeWidePreview(frame);
+            if (frame && !frame.closest('.resource-preview-primary,.resource-preview-wide')) placeWidePreview(frame);
         } else if (['png', 'jpg', 'jpeg', 'webp'].includes(extension)) {
             const image = root.querySelector('.panel img[src*="/preview"]');
-            if (image && !image.closest('.resource-preview-wide')) placeWidePreview(image);
+            if (image && !image.closest('.resource-preview-primary,.resource-preview-wide')) placeWidePreview(image);
         } else if (extension === 'pptx') {
             const placeholder = root.querySelector('.alert-light.border');
             if (placeholder) placeholder.textContent = 'PowerPoint slide rendering is not enabled; download the original presentation to view it.';

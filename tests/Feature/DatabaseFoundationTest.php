@@ -49,7 +49,7 @@ class DatabaseFoundationTest extends TestCase
         ]);
         $user->favorites()->attach($material->id);
         $log = ActivityLog::create(['user_id' => $user->id, 'action' => 'submitted']);
-        SystemSetting::create(['key' => 'repository_name', 'value' => 'Project BAYANI']);
+        SystemSetting::create(['key' => 'repository_name', 'value' => 'BinaAklatan']);
 
         $this->assertTrue($material->contributor->is($user));
         $this->assertTrue($material->category->is($category));

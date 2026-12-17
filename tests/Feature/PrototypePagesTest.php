@@ -51,7 +51,7 @@ class PrototypePagesTest extends TestCase
         ] as $uri) {
             $this->get($uri)
                 ->assertOk()
-                ->assertSee("const themeKey = 'bayani.theme'", false)
+                ->assertSee("const themeKey = 'binaaklatan.theme'", false)
                 ->assertSee('data-bs-theme', false)
                 ->assertDontSee('Informational prototype page');
         }

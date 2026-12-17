@@ -3,13 +3,13 @@
     <div class="eyebrow">{{ $register ? 'JOIN THE COMMUNITY' : 'WELCOME BACK' }}</div>
     <h1 id="auth-title">{{ $register ? 'Your knowledge can make a difference.' : 'A shared space for better learning.' }}</h1>
     <p>{{ $register ? 'Join educators sharing useful resources for Philippine classrooms. Create your account to start contributing.' : 'Sign in to manage your resources, follow review updates, and keep your favorite materials close.' }}</p>
-    <div class="auth-benefits"><i class="bi bi-journal-bookmark" aria-hidden="true"></i><span>Discover. Contribute. Inspire.<small>Part of the Project BAYANI learning community.</small></span></div>
+    <div class="auth-benefits"><i class="bi bi-journal-bookmark" aria-hidden="true"></i><span>Discover. Contribute. Inspire.<small>Part of the BinaAklatan learning community.</small></span></div>
     <a href="{{ route('repository') }}" class="section-link">Explore the library <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
   </header>
   <form class="auth-form" method="POST" action="{{ $register ? route('register.store') : route('login') }}">
     @csrf
     <h2>{{ $register ? 'Create your account' : 'Sign in' }}</h2>
-    <p class="text-secondary mb-4">{{ $register ? 'A few details, a world of shared learning.' : 'Welcome back to Project BAYANI.' }}</p>
+    <p class="text-secondary mb-4">{{ $register ? 'A few details, a world of shared learning.' : 'Welcome back to BinaAklatan.' }}</p>
     @if($errors->any())
       <div class="alert alert-danger" role="alert"><strong>Please check your details.</strong><ul class="mb-0 mt-2">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
     @endif
@@ -25,6 +25,6 @@
       <div class="form-check mb-4"><input class="form-check-input" id="remember" type="checkbox" name="remember" value="1"><label class="form-check-label" for="remember">Remember me</label></div>
     @endif
     <button class="btn btn-primary w-100" type="submit">{{ $register ? 'Create contributor account' : 'Sign in' }} <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-    <p class="small text-secondary mt-4 mb-0">{{ $register ? 'Already part of BAYANI?' : 'New to the community?' }} <a href="{{ $register ? route('login') : route('register') }}">{{ $register ? 'Sign in' : 'Create an account' }}</a></p>
+    <p class="small text-secondary mt-4 mb-0">{{ $register ? 'Already part of BINAAKLATAN?' : 'New to the community?' }} <a href="{{ $register ? route('login') : route('register') }}">{{ $register ? 'Sign in' : 'Create an account' }}</a></p>
   </form>
 </section>

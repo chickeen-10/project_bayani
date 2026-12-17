@@ -23,7 +23,7 @@ class EducationalRepositoryTest extends TestCase
         $this->assertSame(4, DB::table('categories')->where('status', 'active')->count());
         $this->assertDatabaseHas('categories', [
             'name' => 'Teaching and Planning',
-            'description' => 'Project BAYANI organizational grouping; use Material Type for the specific resource format.',
+            'description' => 'BinaAklatan organizational grouping; use Material Type for the specific resource format.',
             'status' => 'active',
         ]);
     }
@@ -55,7 +55,7 @@ class EducationalRepositoryTest extends TestCase
         $g1=DB::table('grade_levels')->where('code','G1')->first(); $g2=DB::table('grade_levels')->where('code','G2')->first();
         foreach([$subjectA,$subjectB] as $subject) foreach([$g1,$g2] as $grade) DB::table('curriculum_subjects')->insert(['curriculum_id'=>$curriculum->id,'subject_id'=>$subject,'grade_level_id'=>$grade->id,'created_at'=>now(),'updated_at'=>now()]);
         $type=DB::table('material_types')->where('name','Worksheet')->first();
-        $payload=['title'=>'Early literacy worksheet','description'=>'A cross-grade reading resource','curriculum_id'=>$curriculum->id,'material_type_id'=>$type->id,'subjects'=>[$subjectA,$subjectB],'grade_levels'=>[$g1->id,$g2->id],'topic'=>'Reading fluency','keywords'=>'reading, literacy','intent'=>'draft'];
+        $payload=['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Early literacy worksheet','description'=>'A cross-grade reading resource','curriculum_id'=>$curriculum->id,'material_type_id'=>$type->id,'subjects'=>[$subjectA,$subjectB],'grade_levels'=>[$g1->id,$g2->id],'topic'=>'Reading fluency','keywords'=>'reading, literacy','intent'=>'draft'];
         $this->actingAs($user)->post('/contributor/submissions',$payload)->assertRedirect('/contributor/submissions');
         $material=Material::where('title','Early literacy worksheet')->firstOrFail();
         $this->assertCount(2,$material->subjects); $this->assertCount(2,$material->gradeLevels);
@@ -69,9 +69,11 @@ class EducationalRepositoryTest extends TestCase
         $user=User::factory()->create(['role'=>'contributor']); $curriculum=DB::table('curricula')->where('code','MATATAG')->first();
         $subject=DB::table('subjects')->insertGetId(['name'=>'Unmapped subject','created_at'=>now(),'updated_at'=>now()]);
         $g2=DB::table('grade_levels')->where('code','G2')->first();
-        $this->actingAs($user)->from('/contributor/upload')->post('/contributor/submissions',['title'=>'Invalid mapping','description'=>'Test','curriculum_id'=>$curriculum->id,'subjects'=>[$subject],'grade_levels'=>[$g2->id],'intent'=>'draft'])->assertSessionHasErrors('subjects');
+        $this->actingAs($user)->from('/contributor/upload')->post('/contributor/submissions',['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'Invalid mapping','description'=>'Test','curriculum_id'=>$curriculum->id,'subjects'=>[$subject],'grade_levels'=>[$g2->id],'intent'=>'draft'])->assertSessionHasErrors([
+            'subjects' => 'Unmapped subject is not mapped to Grade 2 in MATATAG Curriculum. Choose a mapped subject/grade combination or contact an administrator to add the verified mapping.',
+        ]);
         $shs=DB::table('grade_levels')->where('code','G11')->first();
-        $this->from('/contributor/upload')->post('/contributor/submissions',['title'=>'SHS resource','description'=>'Test','grade_levels'=>[$shs->id],'intent'=>'draft'])->assertSessionHasErrors('track_id');
+        $this->from('/contributor/upload')->post('/contributor/submissions',['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'SHS resource','description'=>'Test','grade_levels'=>[$shs->id],'intent'=>'draft'])->assertSessionHasErrors('track_id');
         $this->assertDatabaseCount('materials',0);
     }
 
@@ -86,7 +88,7 @@ class EducationalRepositoryTest extends TestCase
         $this->post('/admin/education/material-types',['name'=>'Interactive activity','description'=>'A managed resource format'])->assertRedirect();
         $strand=DB::table('strands')->where('track_id',$track->id)->first(); $type=DB::table('material_types')->where('name','Interactive activity')->first();
         $contributor=User::factory()->create(['role'=>'contributor']); $g11=DB::table('grade_levels')->where('code','G11')->first();
-        $payload=['title'=>'SHS ICT activity','description'=>'A track resource','curriculum_id'=>$curriculum->id,'track_id'=>$track->id,'strand_id'=>$strand->id,'material_type_id'=>$type->id,'grade_levels'=>[$g11->id],'intent'=>'draft'];
+        $payload=['attachment_type'=>Material::TYPE_INSTRUCTIONAL_MATERIAL,'title'=>'SHS ICT activity','description'=>'A track resource','curriculum_id'=>$curriculum->id,'track_id'=>$track->id,'strand_id'=>$strand->id,'material_type_id'=>$type->id,'grade_levels'=>[$g11->id],'intent'=>'draft'];
         $this->actingAs($contributor)->post('/contributor/submissions',$payload)->assertRedirect('/contributor/submissions');
         $this->assertDatabaseHas('materials',['title'=>'SHS ICT activity','track_id'=>$track->id,'strand_id'=>$strand->id,'material_type_id'=>$type->id]);
         $otherTrack=DB::table('tracks')->insertGetId(['curriculum_id'=>$curriculum->id,'name'=>'ABM','created_at'=>now(),'updated_at'=>now()]);

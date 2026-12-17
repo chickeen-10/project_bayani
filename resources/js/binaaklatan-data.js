@@ -1,5 +1,5 @@
-const authUser = window.BayaniAuth && ["admin", "contributor"].includes(window.BayaniAuth.role) ? window.BayaniAuth : null;
-const STORAGE_KEY = authUser?.id ? `bayani.user.${authUser.id}.v1` : "bayani.demo.v1";
+const authUser = window.BinaAklatanAuth && ["admin", "contributor"].includes(window.BinaAklatanAuth.role) ? window.BinaAklatanAuth : null;
+const STORAGE_KEY = authUser?.id ? `binaaklatan.user.${authUser.id}.v1` : "binaaklatan.demo.v1";
 const LEGACY_MATERIAL_IDS = new Set(["BY-001", "BY-002", "BY-003", "BY-004", "BY-005", "BY-006", "BY-007", "BY-008", "BY-009", "BY-010", "BY-011", "BY-012"]);
 const LEGACY_USER_IDS = new Set(["U-001", "U-002", "U-003", "U-004", "U-005"]);
 const LEGACY_NOTIFICATION_IDS = new Set(["NT-SAMPLE-1", "NT-SAMPLE-2", "NT-SAMPLE-3"]);
@@ -15,7 +15,7 @@ const supplementalSeed = {
         visitor: { id: "demo-visitor", name: "Demo Visitor", email: "visitor@example.invalid", role: "Public Visitor", bio: "", organization: "", contact: "", avatar: "" },
     },
     accountPreferences: { theme: "light", notifications: { submission: true, decisions: true, announcements: true } },
-    systemSettings: { websiteName: "Project BAYANI", description: "Digital Educational Resource Repository & CMS", repositoryInfo: "Learning resources contributed by the community.", defaultDisplay: "grid", materialsPerPage: 9, allowedTypes: "PDF, PNG, JPG, WEBP, DOC, DOCX, ODT", maxUploadMb: 10, announcement: "", announcementEnabled: false },
+    systemSettings: { websiteName: "BinaAklatan", description: "Digital Educational Resource Repository & CMS", repositoryInfo: "Learning resources contributed by the community.", defaultDisplay: "grid", materialsPerPage: 9, allowedTypes: "PDF, PNG, JPG, WEBP, DOC, DOCX, ODT", maxUploadMb: 10, announcement: "", announcementEnabled: false },
     users: [],
     notifications: [],
     activity: [],
@@ -69,7 +69,7 @@ function validateSaved(saved) {
 const validMaterial = item => ["title", "description", "category", "author"].every(key => typeof item[key] === "string" && item[key].trim());
 let storageReadError = false;
 let storageSnapshot = null;
-function readRole() { if (authUser) return authUser.role; try { const role = localStorage.getItem("bayani.role"); return ["admin", "contributor", "visitor"].includes(role) ? role : "visitor"; } catch (_) { return "visitor"; } }
+function readRole() { if (authUser) return authUser.role; try { const role = localStorage.getItem("binaaklatan.role"); return ["admin", "contributor", "visitor"].includes(role) ? role : "visitor"; } catch (_) { return "visitor"; } }
 function load() {
     try {
         storageSnapshot = localStorage.getItem(STORAGE_KEY);
@@ -98,7 +98,7 @@ function load() {
             merged.feedback = Array.isArray(saved.feedback) ? saved.feedback : [];
             const oldProfiles = {
                 contributor: { id: "demo-contributor", name: "Maria Santos", email: "maria.santos@example.test", role: "Contributor", bio: "Araling Panlipunan teacher interested in community learning and oral histories.", organization: "Binalonan Demo High School", contact: "", avatar: "" },
-                admin: { id: "demo-admin", name: "Alex Rivera", email: "alex.rivera@example.test", role: "Administrator", bio: "Demo coordinator helping organize educational resources.", organization: "Project BAYANI Demo Team", contact: "", avatar: "" },
+                admin: { id: "demo-admin", name: "Alex Rivera", email: "alex.rivera@example.test", role: "Administrator", bio: "Demo coordinator helping organize educational resources.", organization: "BinaAklatan Demo Team", contact: "", avatar: "" },
                 visitor: { id: "demo-visitor", name: "Guest Visitor", email: "guest@example.test", role: "Public Visitor", bio: "Exploring the illustrative learning collection.", organization: "", contact: "", avatar: "" },
             };
             for (const key of Object.keys(oldProfiles)) if (JSON.stringify(saved.profiles?.[key]) === JSON.stringify(oldProfiles[key])) merged.profiles[key] = clone(seed.profiles[key]);
@@ -121,12 +121,12 @@ const persist = () => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         storageSnapshot = JSON.stringify(state);
         committedState = JSON.stringify(state);
-        window.dispatchEvent(new CustomEvent("bayani:change"));
-        window.dispatchEvent(new CustomEvent("bayani:storage-status", { detail: { ok: true } }));
+        window.dispatchEvent(new CustomEvent("binaaklatan:change"));
+        window.dispatchEvent(new CustomEvent("binaaklatan:storage-status", { detail: { ok: true } }));
         return true;
     } catch (error) {
         state = JSON.parse(committedState);
-        window.dispatchEvent(new CustomEvent("bayani:storage-status", { detail: { ok: false, error: error?.name || "StorageError" } }));
+        window.dispatchEvent(new CustomEvent("binaaklatan:storage-status", { detail: { ok: false, error: error?.name || "StorageError" } }));
         return false;
     }
 };
@@ -135,7 +135,7 @@ const actor = () => state.profiles[readRole()] || state.profiles.visitor;
 const activity = (action, material = null) => { state.activity.unshift({ id: `ACT-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, action, user: actor().name, role: actor().role, materialId: material?.id || "", materialTitle: material?.title || "", at: now() }); state.activity = state.activity.slice(0, 250); };
 const notify = (role, type, title, message, material = null) => { const prefs = state.accountPreferences.notifications; const pref = type === "announcement" ? "announcements" : type === "submission" ? "submission" : "decisions"; if (prefs[pref] === false) return; state.notifications.unshift({ id: `NT-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, role, type, title, message, materialId: material?.id || "", read: false, at: now() }); state.notifications = state.notifications.slice(0, 150); };
 const newMaterialId = () => { let id; do { id = `BY-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; } while (state.materials.some(m => m.id === id)); return id; };
-window.BayaniStore = {
+window.BinaAklatanStore = {
     get: () => state,
     materials: () => state.materials.filter((m) => !m.legacySample && !LEGACY_MATERIAL_IDS.has(m.id)),
     find: (id) => state.materials.find((m) => m.id === id && !m.legacySample && !LEGACY_MATERIAL_IDS.has(m.id)),
@@ -248,8 +248,8 @@ window.BayaniStore = {
     role: () => readRole(),
     setRole: (role) => {
         if (!state.profiles[role]) return false;
-        try { localStorage.setItem("bayani.role", role); } catch (_) { window.dispatchEvent(new CustomEvent("bayani:storage-status", {detail:{ok:false}})); return false; }
-        window.dispatchEvent(new CustomEvent("bayani:role"));
+        try { localStorage.setItem("binaaklatan.role", role); } catch (_) { window.dispatchEvent(new CustomEvent("binaaklatan:storage-status", {detail:{ok:false}})); return false; }
+        window.dispatchEvent(new CustomEvent("binaaklatan:role"));
         return true;
     },
     storageHealthy: () => !storageReadError,
@@ -289,7 +289,7 @@ window.BayaniStore = {
     preferences: () => state.accountPreferences,
     updatePreferences: (values) => { const previous=clone(state.accountPreferences), previousActivity=clone(state.activity); state.accountPreferences = { ...state.accountPreferences, ...values, notifications: { ...state.accountPreferences.notifications, ...(values.notifications || {}) } }; activity("Account settings updated"); if(persist())return true;state.accountPreferences=previous;state.activity=previousActivity;return false; },
     systemSettings: () => state.systemSettings,
-    updateSystemSettings: (values) => { const before = state.systemSettings; const postAnnouncement = values.announcementEnabled && values.announcement && (values.announcement !== before.announcement || !before.announcementEnabled); Object.assign(state.systemSettings, values); activity("Demo system settings updated"); if (postAnnouncement) { notify("contributor", "announcement", "Project BAYANI announcement", values.announcement); notify("visitor", "announcement", "Project BAYANI announcement", values.announcement); } return persist(); },
+    updateSystemSettings: (values) => { const before = state.systemSettings; const postAnnouncement = values.announcementEnabled && values.announcement && (values.announcement !== before.announcement || !before.announcementEnabled); Object.assign(state.systemSettings, values); activity("Demo system settings updated"); if (postAnnouncement) { notify("contributor", "announcement", "BinaAklatan announcement", values.announcement); notify("visitor", "announcement", "BinaAklatan announcement", values.announcement); } return persist(); },
     resetSystemSettings: () => { state.systemSettings = clone(seed.systemSettings); activity("Demo system settings reset"); return persist(); },
     notifications: (role = (readRole())) => state.notifications.filter(n => !n.legacySample && !LEGACY_NOTIFICATION_IDS.has(n.id) && !LEGACY_MATERIAL_IDS.has(n.materialId) && n.role === role),
     unreadCount: (role = (readRole())) => state.notifications.filter(n => !n.legacySample && !LEGACY_NOTIFICATION_IDS.has(n.id) && !LEGACY_MATERIAL_IDS.has(n.materialId) && n.role === role && !n.read).length,
@@ -303,15 +303,15 @@ window.BayaniStore = {
     users: () => state.users.filter(u => !u.legacySample && !LEGACY_USER_IDS.has(u.id)),
     saveUser: (user) => { if (!String(user.name || "").trim() || !String(user.email || "").trim() || !String(user.role || "").trim()) return false; const visibleUsers = state.users.filter(u => !u.legacySample && !LEGACY_USER_IDS.has(u.id)); const email = String(user.email || "").trim().toLowerCase(); if (visibleUsers.some(u => u.id !== user.id && u.email.trim().toLowerCase() === email)) return false; const existing = user.id && visibleUsers.find(u => u.id === user.id); const previous = clone(state.users), previousActivity = clone(state.activity); if (user.id && !existing) return false; if (existing) Object.assign(existing, { ...user, email }); else state.users.push({ ...user, email, id: `U-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, active: true }); activity(existing ? "Demo user modified" : "Demo user added"); if (persist()) return true; state.users = previous; state.activity = previousActivity; return false; },
     toggleUser: (id) => { const user = state.users.find(u => u.id === id); if (!user) return false; user.active = !user.active; activity("Demo user modified"); return persist(); },
-    removeProfileAvatar: role => { if (!state.profiles[role]) return false; return window.BayaniStore.updateProfile(role, { avatar: "" }); },
+    removeProfileAvatar: role => { if (!state.profiles[role]) return false; return window.BinaAklatanStore.updateProfile(role, { avatar: "" }); },
     resetPreferences: () => { state.accountPreferences = clone(seed.accountPreferences); activity("Account preferences reset"); return persist(); },
-    isFavorite: id => state.favorites.includes(id) && !!window.BayaniStore.find(id),
-    toggleFavorite: id => { if (!window.BayaniStore.find(id) || window.BayaniStore.find(id).status !== "Approved") return false; state.favorites = state.favorites.includes(id) ? state.favorites.filter(v => v !== id) : [id, ...state.favorites]; return persist(); },
-    favorites: () => state.favorites.filter(id => { const material=window.BayaniStore.find(id); return material?.status === "Approved"; }),
-    recordView: id => { if (window.BayaniStore.find(id)?.status !== "Approved") return; state.recentlyViewed = [id, ...state.recentlyViewed.filter(v => v !== id)].slice(0, 20); persist(); },
-    recentlyViewed: () => state.recentlyViewed.filter(id => window.BayaniStore.find(id)?.status === "Approved"),
-    recordDownload: id => { const m = window.BayaniStore.find(id); if (!m || m.status !== "Approved" || !(m.fileRef || m.fileToken)) return false; state.downloadHistory.unshift({ id, title: m.title, at: now() }); state.downloadHistory = state.downloadHistory.slice(0, 50); return persist(); },
-    downloadHistory: () => state.downloadHistory.filter(item => !!window.BayaniStore.find(item.id)),
+    isFavorite: id => state.favorites.includes(id) && !!window.BinaAklatanStore.find(id),
+    toggleFavorite: id => { if (!window.BinaAklatanStore.find(id) || window.BinaAklatanStore.find(id).status !== "Approved") return false; state.favorites = state.favorites.includes(id) ? state.favorites.filter(v => v !== id) : [id, ...state.favorites]; return persist(); },
+    favorites: () => state.favorites.filter(id => { const material=window.BinaAklatanStore.find(id); return material?.status === "Approved"; }),
+    recordView: id => { if (window.BinaAklatanStore.find(id)?.status !== "Approved") return; state.recentlyViewed = [id, ...state.recentlyViewed.filter(v => v !== id)].slice(0, 20); persist(); },
+    recentlyViewed: () => state.recentlyViewed.filter(id => window.BinaAklatanStore.find(id)?.status === "Approved"),
+    recordDownload: id => { const m = window.BinaAklatanStore.find(id); if (!m || m.status !== "Approved" || !(m.fileRef || m.fileToken)) return false; state.downloadHistory.unshift({ id, title: m.title, at: now() }); state.downloadHistory = state.downloadHistory.slice(0, 50); return persist(); },
+    downloadHistory: () => state.downloadHistory.filter(item => !!window.BinaAklatanStore.find(item.id)),
     feedback: () => state.feedback,
     addFeedback: (item) => { state.feedback.unshift({ ...item, id: `FB-${Date.now()}`, at: now() }); return persist(); },
     drafts: () => state.materials.filter(m => !m.legacySample && m.status === "Draft" && (m.ownerId === actor().id || (!m.ownerId && m.author === actor().name))),

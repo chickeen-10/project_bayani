@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../../resources/js/bayani-data.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../resources/js/binaaklatan-data.js', import.meta.url), 'utf8');
 function setup(saved, role = 'contributor', auth = null) {
-    const entries = new Map([['bayani.role', role]]);
-    if (saved !== undefined) entries.set('bayani.demo.v1', typeof saved === 'string' ? saved : JSON.stringify(saved));
+    const entries = new Map([['binaaklatan.role', role]]);
+    if (saved !== undefined) entries.set('binaaklatan.demo.v1', typeof saved === 'string' ? saved : JSON.stringify(saved));
     const events = [];
     const storage = { fail: false, getItem: key => entries.get(key) ?? null, setItem(key, value) { if (this.fail) throw new Error('QuotaExceededError'); entries.set(key, value); }, removeItem: key => entries.delete(key) };
-    const context = vm.createContext({ localStorage: storage, window: { BayaniAuth: auth, dispatchEvent: event => events.push(event) }, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } } });
+    const context = vm.createContext({ localStorage: storage, window: { BinaAklatanAuth: auth, dispatchEvent: event => events.push(event) }, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } } });
     vm.runInContext(source, context);
-    return { store: context.window.BayaniStore, storage, entries, events };
+    return { store: context.window.BinaAklatanStore, storage, entries, events };
 }
 test('authenticated prototype data is account-scoped while existing demo records stay untouched', () => {
     const legacyDemo = JSON.stringify({ materials: [{ id: 'BY-USER', title: 'Existing browser record', status: 'Approved' }] });
@@ -19,11 +19,11 @@ test('authenticated prototype data is account-scoped while existing demo records
     assert.equal(store.role(), 'contributor', 'the server role overrides a stale demo role');
     assert.equal(store.currentProfile().name, 'Logged In');
     assert.equal(store.materials().length, 0, 'an authenticated account does not inherit shared demo records');
-    assert.equal(entries.get('bayani.demo.v1'), legacyDemo, 'the old browser data remains intact');
+    assert.equal(entries.get('binaaklatan.demo.v1'), legacyDemo, 'the old browser data remains intact');
     const item = store.add({ title: 'Account workspace item', description: 'private local prototype', category: 'History', author: 'Logged In' });
     assert.ok(item);
-    assert.ok(entries.has('bayani.user.42.v1'));
-    assert.deepEqual(JSON.parse(entries.get('bayani.demo.v1')), JSON.parse(legacyDemo));
+    assert.ok(entries.has('binaaklatan.user.42.v1'));
+    assert.deepEqual(JSON.parse(entries.get('binaaklatan.demo.v1')), JSON.parse(legacyDemo));
 });
 const material = { title: 'QA material', description: 'QA description', category: 'QA category', author: 'Demo Contributor', date: '2026-10-26', fileType: 'PDF' };
 
@@ -51,7 +51,7 @@ test('draft, edit, submit, revision, resubmit, approval and collections persist'
     assert.ok(store.toggleFavorite(draft.id));
     store.recordView(draft.id);
     assert.equal(store.recordDownload(draft.id), false, 'unavailable files are not downloads');
-    const reloaded = setup(entries.get('bayani.demo.v1')).store;
+    const reloaded = setup(entries.get('binaaklatan.demo.v1')).store;
     assert.equal(reloaded.find(draft.id).status, 'Approved');
     assert.equal(reloaded.find(draft.id).timeline.length, 5);
     assert.equal(reloaded.favorites().length, 1);
@@ -62,7 +62,7 @@ test('legacy cleanup is explicit and preserves user records and matching taxonom
     const saved = { materials: [{ ...material, id: 'BY-001', status: 'Approved' }, { ...material, id: 'BY-user', status: 'Draft' }], categories: ['Oral Histories'], users: [{ id: 'U-own', name: 'Local profile', email: 'local@example.invalid' }] };
     const { store, entries } = setup(saved);
     assert.equal(store.materials().length, 1);
-    assert.equal(JSON.parse(entries.get('bayani.demo.v1')).materials.length, 2, 'reading never deletes stored records');
+    assert.equal(JSON.parse(entries.get('binaaklatan.demo.v1')).materials.length, 2, 'reading never deletes stored records');
     assert.ok(store.cleanLegacySampleData());
     assert.equal(store.get().materials.length, 1);
     assert.equal(store.users().length, 1);
@@ -85,7 +85,7 @@ test('malformed storage remains intact and cannot be overwritten', () => {
         const { store, entries } = setup(saved);
         assert.equal(store.storageHealthy(), false);
         assert.equal(store.add(material), null);
-        assert.equal(entries.get('bayani.demo.v1'), saved);
+        assert.equal(entries.get('binaaklatan.demo.v1'), saved);
     }
 });
 test('failed state-changing operations roll back all in-memory side effects', () => {
@@ -134,7 +134,7 @@ test('users, preferences, notifications, feedback, and profile survive reload', 
     assert.equal(store.unreadCount(), 0);
     store.clearRoleNotifications();
     store.addFeedback({ message: 'Local feedback' });
-    const reload = setup(entries.get('bayani.demo.v1')).store;
+    const reload = setup(entries.get('binaaklatan.demo.v1')).store;
     assert.equal(reload.preferences().theme, 'dark');
     assert.equal(reload.currentProfile().name, 'Updated profile');
     assert.equal(reload.feedback().length, 1);
@@ -145,9 +145,9 @@ test('invalid persisted role falls back to visitor', () => assert.equal(setup(un
 test('a stale tab cannot overwrite newer saved records', () => {
     const { store, entries } = setup();
     const newer = JSON.stringify({ materials: [{ ...material, id: 'BY-other-tab', status: 'Draft' }] });
-    entries.set('bayani.demo.v1', newer);
+    entries.set('binaaklatan.demo.v1', newer);
     assert.equal(store.add(material), null);
-    assert.equal(entries.get('bayani.demo.v1'), newer);
+    assert.equal(entries.get('binaaklatan.demo.v1'), newer);
     assert.equal(store.materials().length, 0);
 });
 

@@ -18,17 +18,17 @@ class MaterialPreviewTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Storage::fake('bayani_uploads');
+        Storage::fake('binaaklatan_uploads');
     }
 
     private function requiredCatalog(): array
     {
-        return ['grade_levels' => [\DB::table('grade_levels')->where('code', 'G2')->value('id')], 'subjects' => [\DB::table('subjects')->where('name', 'Mathematics')->value('id')]];
+        return ['attachment_type' => Material::TYPE_INSTRUCTIONAL_MATERIAL, 'grade_levels' => [\DB::table('grade_levels')->where('code', 'G2')->value('id')], 'subjects' => [\DB::table('subjects')->where('name', 'Mathematics')->value('id')]];
     }
 
     private function officeUpload(string $filename, array $members): UploadedFile
     {
-        $path = tempnam(sys_get_temp_dir(), 'bayani-preview-');
+        $path = tempnam(sys_get_temp_dir(), 'binaaklatan-preview-');
         $zip = new ZipArchive();
         $zip->open($path, ZipArchive::OVERWRITE);
         foreach ($members as $name => $contents) {
@@ -84,20 +84,20 @@ class MaterialPreviewTest extends TestCase
         $download->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="scores.xlsx"');
 
         $stalePath = 'thumbnails/obsolete-openxml-snapshot.svg';
-        Storage::disk('bayani_uploads')->put($stalePath, '<svg>old simplified snapshot</svg>');
+        Storage::disk('binaaklatan_uploads')->put($stalePath, '<svg>old simplified snapshot</svg>');
         $material->forceFill(['thumbnail_path' => $stalePath])->save();
         $attachment->forceFill(['thumbnail_path' => $stalePath])->save();
         $thumbnail = $this->get(route('materials.thumbnail', $material));
-        $thumbnail->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->assertHeader('X-Bayani-Thumbnail', 'content')->assertSee('Grade 2')->assertSee('98');
+        $thumbnail->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->assertHeader('X-BinaAklatan-Thumbnail', 'content')->assertSee('Grade 2')->assertSee('98');
         $this->assertStringStartsWith('thumbnails/openxml-material-', $material->fresh()->thumbnail_path);
-        Storage::disk('bayani_uploads')->assertExists($stalePath); // Still referenced by the attachment until its route is checked.
+        Storage::disk('binaaklatan_uploads')->assertExists($stalePath); // Still referenced by the attachment until its route is checked.
 
         $this->get(route('materials.attachments.preview',[$material,$attachment]))->assertOk()->assertSee('Scores')->assertSee('98');
         $this->get(route('materials.attachments.file',[$material,$attachment]))->assertOk()->assertHeader('Content-Disposition','attachment; filename="scores.xlsx"');
         $attachmentThumbnail = $this->get(route('materials.attachments.thumbnail',[$material,$attachment]));
-        $attachmentThumbnail->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->assertHeader('X-Bayani-Thumbnail', 'content')->assertSee('Grade 2')->assertSee('98');
+        $attachmentThumbnail->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->assertHeader('X-BinaAklatan-Thumbnail', 'content')->assertSee('Grade 2')->assertSee('98');
         $this->assertStringStartsWith('thumbnails/openxml-attachment-', $attachment->fresh()->thumbnail_path);
-        Storage::disk('bayani_uploads')->assertMissing($stalePath);
+        Storage::disk('binaaklatan_uploads')->assertMissing($stalePath);
     }
 
     public function test_docx_preview_is_readable_and_macros_and_markup_are_not_emitted_as_active_html(): void
@@ -114,7 +114,7 @@ class MaterialPreviewTest extends TestCase
         $this->get(route('materials.attachments.preview',[$material,$attachment]))->assertOk()->assertSee('Learning objectives')->assertSee('Read and discuss the text.');
         $this->get(route('materials.attachments.file',[$material,$attachment]))->assertOk()->assertHeader('Content-Disposition','attachment; filename="lesson.docx"');
         $thumbnail = $this->get(route('materials.thumbnail', $material));
-        $thumbnail->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->assertHeader('X-Bayani-Thumbnail', 'content')->assertSee('Learning objectives')->assertSee('Read and discuss the text.');
+        $thumbnail->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->assertHeader('X-BinaAklatan-Thumbnail', 'content')->assertSee('Learning objectives')->assertSee('Read and discuss the text.');
         $this->assertStringStartsWith('thumbnails/openxml-material-', $material->fresh()->thumbnail_path);
     }
 
@@ -153,7 +153,7 @@ class MaterialPreviewTest extends TestCase
         $preview->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('Content-Disposition', 'inline; filename="lesson.png"');
         $thumbnail = $this->get(route('materials.thumbnail', $material));
         $thumbnail->assertOk()->assertHeader('Content-Type', 'image/png');
-        $this->assertSame(Storage::disk('bayani_uploads')->get($material->file_path), $thumbnail->getContent());
+        $this->assertSame(Storage::disk('binaaklatan_uploads')->get($material->file_path), $thumbnail->getContent());
         $this->get(route('materials.attachments.preview',[$material,$attachment]))->assertOk()->assertHeader('Content-Type','image/png');
         $this->get(route('materials.attachments.thumbnail',[$material,$attachment]))->assertOk()->assertHeader('Content-Type','image/png');
         $this->get(route('materials.attachments.file',[$material,$attachment]))->assertOk()->assertHeader('Content-Disposition','attachment; filename="lesson.png"');
@@ -169,29 +169,54 @@ class MaterialPreviewTest extends TestCase
         $material = Material::where('title', 'Sample PDF')->firstOrFail();
         $material->update(['status' => 'Approved', 'published_at' => now()]);
 
+        $this->get(route('preview', [$material, 'embed' => 1]))
+            ->assertOk()
+            ->assertSee('data-preview-embedded="1"', false)
+            ->assertDontSee('<nav class="navbar', false)
+            ->assertDontSee('<footer class="footer', false);
+
         $thumbnail = $this->get(route('materials.thumbnail', $material));
         $thumbnail->assertOk()->assertHeader('Content-Type', 'image/png');
         $firstPath = $material->fresh()->thumbnail_path;
         $image = getimagesizefromstring($thumbnail->getContent());
         $this->assertGreaterThan(100, $image[0]);
         $this->assertGreaterThan(100, $image[1]);
-        Storage::disk('bayani_uploads')->assertExists($firstPath);
+        Storage::disk('binaaklatan_uploads')->assertExists($firstPath);
 
         $material->update(['title' => 'Retitled PDF']);
         $this->get(route('materials.thumbnail', $material))->assertOk();
         $secondPath = $material->fresh()->thumbnail_path;
         $this->assertSame($firstPath, $secondPath);
-        Storage::disk('bayani_uploads')->assertExists($secondPath);
+        Storage::disk('binaaklatan_uploads')->assertExists($secondPath);
 
-        $source = Storage::disk('bayani_uploads')->get($material->file_path);
-        Storage::disk('bayani_uploads')->put($material->file_path, $source."\n% changed attachment bytes\n");
+        $source = Storage::disk('binaaklatan_uploads')->get($material->file_path);
+        Storage::disk('binaaklatan_uploads')->put($material->file_path, $source."\n% changed attachment bytes\n");
         $material->forceFill(['file_sha256' => hash('sha256', $source."\n% changed attachment bytes\n")])->save();
         $changed = app(MaterialThumbnailService::class)->generate($material->fresh());
         $thirdPath = $material->fresh()->thumbnail_path;
         $this->assertNotSame($secondPath, $thirdPath);
-        Storage::disk('bayani_uploads')->assertExists($thirdPath);
-        Storage::disk('bayani_uploads')->assertMissing($secondPath);
+        Storage::disk('binaaklatan_uploads')->assertExists($thirdPath);
+        Storage::disk('binaaklatan_uploads')->assertMissing($secondPath);
 
+    }
+
+    public function test_failed_pdf_thumbnail_returns_a_clean_missing_preview_response(): void
+    {
+        $owner = User::factory()->create(['role' => 'contributor']);
+        $pdf = UploadedFile::fake()->createWithContent('sample.pdf', file_get_contents(public_path('sample-files/sample-history.pdf')));
+        $this->actingAs($owner)->post(route('contributor.submissions.store'), [
+            'title' => 'Unavailable thumbnail', 'description' => 'PDF thumbnail failure fixture.', 'intent' => 'submit', ...$this->requiredCatalog(), 'file' => $pdf,
+        ])->assertRedirect();
+        $material = Material::where('title', 'Unavailable thumbnail')->firstOrFail();
+        $material->update(['status' => 'Approved', 'published_at' => now()]);
+
+        $this->mock(MaterialThumbnailService::class, function ($mock): void {
+            $mock->shouldReceive('generate')->once()->andThrow(new \RuntimeException('PDF renderer failed.'));
+        });
+
+        $this->get(route('materials.thumbnail', $material))
+            ->assertNotFound()
+            ->assertDontSee('The first PDF page could not be rendered');
     }
 
     public function test_authorized_browser_office_thumbnail_is_persisted_and_reused(): void
@@ -209,7 +234,7 @@ class MaterialPreviewTest extends TestCase
             ->assertCreated()->assertJson(['cached' => true, 'mime' => 'image/jpeg']);
         $path = $material->fresh()->thumbnail_path;
         $this->assertStringStartsWith('thumbnails/office-material-', $path);
-        Storage::disk('bayani_uploads')->assertExists($path);
+        Storage::disk('binaaklatan_uploads')->assertExists($path);
         $this->get(route('materials.thumbnail', $material))->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'max-age=3600, private');
         $this->actingAs(User::factory()->create(['role' => 'contributor']))
             ->post(route('materials.thumbnail.cache', $material), ['thumbnail' => UploadedFile::fake()->createWithContent('capture.jpg', $bytes)])
